@@ -12,6 +12,8 @@ cryptography>=41.0.0
 cffi
 pycparser
 python-dotenv>=1.0.0
+# XML seguro: o openpyxl e o sanitizador de DOCX/XLSX/PPTX usam (contra XXE/billion laughs)
+defusedxml>=0.7.1
 six
 typing_extensions
 

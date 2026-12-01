@@ -6,6 +6,8 @@ import uuid
 log = logging.getLogger(__name__)
 
 import fitz
+
+from core.ooxml_sanitizer import sanitizar_ooxml
 from PIL import Image
 
 try:
@@ -73,21 +75,53 @@ MSG_SEM_MOTOR = (
 )
 
 
+# ── Automação do Office com segurança ─────────────────────────────────────────
+# Por padrão, o Office iniciado por automação usa msoAutomationSecurityLow, que
+# HABILITA macros. Forçamos o bloqueio antes de abrir qualquer arquivo.
+MSO_AUTOMATION_FORCE_DISABLE = 3   # msoAutomationSecurityForceDisable
+WD_ALERTS_NONE = 0                 # wdAlertsNone
+PP_ALERTS_NONE = 1                 # ppAlertsNone
+MSO_FALSE = 0                      # msoFalse (PowerPoint)
+
+
+def _abrir_office(progid: str):
+    """Instância NOVA e isolada (DispatchEx não reaproveita o Office aberto do usuário),
+    com macros desligadas e sem caixas de diálogo."""
+    app = win32com.client.DispatchEx(progid)
+    app.AutomationSecurity = MSO_AUTOMATION_FORCE_DISABLE   # sempre ANTES do Open
+    if progid.startswith("Word"):
+        app.Visible = False
+        app.DisplayAlerts = WD_ALERTS_NONE
+    elif progid.startswith("Excel"):
+        app.Visible = False
+        app.DisplayAlerts = False
+        app.EnableEvents = False
+        app.AskToUpdateLinks = False
+    else:  # PowerPoint não permite Visible=False na aplicação; as janelas ficam ocultas
+        app.DisplayAlerts = PP_ALERTS_NONE
+    return app
+
+
 def _converter_com_motor(app_office: str, func_office, entrada, saida, fmt_soffice: str):
-    """Usa o Office se o app estiver instalado; se falhar ou não existir, tenta o LibreOffice."""
-    if OFFICE.get(app_office):
-        try:
-            func_office()
-            if os.path.exists(saida) and os.path.getsize(saida) > 0:
-                return
-        except Exception as e:
-            if not SOFFICE:
-                raise
-            log.warning("[motor] Office (%s) falhou, tentando LibreOffice: %s", app_office, e)
-    if SOFFICE:
-        _soffice_convert(entrada, saida, fmt_soffice)
-        return
-    raise RuntimeError(MSG_SEM_MOTOR)
+    """Usa o Office se o app estiver instalado; se falhar ou não existir, tenta o LibreOffice.
+    `func_office(caminho)` recebe uma cópia sanitizada da entrada (sem template/objetos remotos)."""
+    if not OFFICE.get(app_office) and not SOFFICE:
+        raise RuntimeError(MSG_SEM_MOTOR)
+    pasta_limpa = tempfile.mkdtemp(prefix="prisma_ooxml_")
+    try:
+        limpa = sanitizar_ooxml(entrada, pasta_limpa)
+        if OFFICE.get(app_office):
+            try:
+                func_office(limpa)
+                if os.path.exists(saida) and os.path.getsize(saida) > 0:
+                    return
+            except Exception as e:
+                if not SOFFICE:
+                    raise
+                log.warning("[motor] Office (%s) falhou, tentando LibreOffice: %s", app_office, e)
+        _soffice_convert(limpa, saida, fmt_soffice)
+    finally:
+        shutil.rmtree(pasta_limpa, ignore_errors=True)
 
 
 def motor_disponivel(app_office: str) -> bool:
@@ -245,15 +279,16 @@ def xlsx_para_csv(entrada, saida):
 def xlsx_para_pdf(entrada, saida, orientacao="retrato"):
     if not OFFICE["excel"] and SOFFICE:
         _preparar_xlsx_para_pdf(entrada, orientacao)
-    _converter_com_motor("excel", lambda: _office_xlsx_para_pdf(entrada, saida, orientacao),
+    _converter_com_motor("excel", lambda e: _office_xlsx_para_pdf(e, saida, orientacao),
                          entrada, saida, "pdf")
 
 def _office_xlsx_para_pdf(entrada, saida, orientacao="retrato"):
     pythoncom.CoInitialize()
     excel = wb = None
     try:
-        excel = win32com.client.Dispatch("Excel.Application"); excel.Visible = False
-        wb    = excel.Workbooks.Open(os.path.abspath(entrada))
+        excel = _abrir_office("Excel.Application")
+        wb    = excel.Workbooks.Open(os.path.abspath(entrada), UpdateLinks=0, ReadOnly=True,
+                                     IgnoreReadOnlyRecommended=True, AddToMru=False)
         for sheet in wb.Worksheets:
             ps = sheet.PageSetup
             ps.Orientation    = 2 if orientacao == "paisagem" else 1
@@ -294,14 +329,18 @@ def csv_para_pdf(entrada, saida, orientacao="retrato"):
 # ─── DOCX → PDF ───────────────────────────────────────────────
 
 def docx_para_pdf(entrada, saida, orientacao="retrato"):
-    _converter_com_motor("word", lambda: _office_docx_para_pdf(entrada, saida), entrada, saida, "pdf")
+    _converter_com_motor("word", lambda e: _office_docx_para_pdf(e, saida), entrada, saida, "pdf")
 
 def _office_docx_para_pdf(entrada, saida):
     pythoncom.CoInitialize()
     word = doc = None
     try:
-        word = win32com.client.Dispatch("Word.Application"); word.Visible = False
-        doc  = word.Documents.Open(os.path.abspath(entrada))
+        word = _abrir_office("Word.Application")
+        doc  = word.Documents.Open(
+            os.path.abspath(entrada), ConfirmConversions=False, ReadOnly=True,
+            AddToRecentFiles=False, Visible=False, NoEncodingDialog=True,
+            # Documento com senha falha na hora em vez de travar num prompt invisível
+            PasswordDocument="prisma-nao-tem-senha")
         doc.SaveAs(os.path.abspath(saida), FileFormat=17)
     finally:
         if doc:  
@@ -316,14 +355,15 @@ def _office_docx_para_pdf(entrada, saida):
 # ─── PPT/PPTX → PDF ──────────────────────────────────────────
 
 def ppt_para_pdf(entrada, saida, orientacao="retrato"):
-    _converter_com_motor("powerpoint", lambda: _office_ppt_para_pdf(entrada, saida), entrada, saida, "pdf")
+    _converter_com_motor("powerpoint", lambda e: _office_ppt_para_pdf(e, saida), entrada, saida, "pdf")
 
 def _office_ppt_para_pdf(entrada, saida):
     pythoncom.CoInitialize()
     pp = apres = None
     try:
-        pp    = win32com.client.Dispatch("PowerPoint.Application"); pp.Visible = 1
-        apres = pp.Presentations.Open(os.path.abspath(entrada), WithWindow=False)
+        pp    = _abrir_office("PowerPoint.Application")
+        apres = pp.Presentations.Open(os.path.abspath(entrada), ReadOnly=True,
+                                      Untitled=MSO_FALSE, WithWindow=False)
         apres.SaveAs(os.path.abspath(saida), 32)
     finally:
         if apres: 
@@ -583,7 +623,7 @@ def pdf_para_ppt(entrada: str, saida: str):
     temp_pptx = os.path.join(saida_dir, f"_tmp_{uuid.uuid4().hex}.pptx")
     try:
         pdf_para_pptx(entrada, temp_pptx)
-        _converter_com_motor("powerpoint", lambda: _office_pptx_para_ppt(temp_pptx, saida),
+        _converter_com_motor("powerpoint", lambda e: _office_pptx_para_ppt(e, saida),
                              temp_pptx, saida, "ppt")
     finally:
         if os.path.exists(temp_pptx):
@@ -594,8 +634,9 @@ def _office_pptx_para_ppt(entrada, saida):
     pythoncom.CoInitialize()
     pp = apres = None
     try:
-        pp    = win32com.client.Dispatch("PowerPoint.Application"); pp.Visible = 1
-        apres = pp.Presentations.Open(os.path.abspath(entrada), WithWindow=False)
+        pp    = _abrir_office("PowerPoint.Application")
+        apres = pp.Presentations.Open(os.path.abspath(entrada), ReadOnly=True,
+                                      Untitled=MSO_FALSE, WithWindow=False)
         apres.SaveAs(os.path.abspath(saida), 1)   # 1 = PPT 97-2003
     finally:
         if apres: 
