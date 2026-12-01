@@ -9,8 +9,8 @@ from threading import Lock
 _contagem_ip = defaultdict(list)
 _lock_rate   = Lock()
 
-_IS_RENDER = os.environ.get("RENDER") in ("true", "1") or bool(os.environ.get("RENDER_SERVICE_ID"))
-_IS_WEB = _IS_RENDER
+# Só confie no X-Forwarded-For atrás de um proxy reverso SEU (qualquer cliente forja o header)
+_CONFIA_PROXY = os.environ.get("PRISMA_TRUST_PROXY") == "1"
 
 # Extensoes permitidas para audio e video
 EXTENSOES_AUDIO_PERMITIDAS = {
@@ -33,7 +33,7 @@ ZIP_BOMB_MAX_RATIO = 100                 # Razão máxima comprimido/descomprimi
 
 
 def extrair_ip_cliente(req=None):
-    """Extrai o IP real do cliente, respeitando proxies reversos (X-Forwarded-For)."""
+    """IP do cliente. Usa a conexão (remote_addr); o X-Forwarded-For só vale com PRISMA_TRUST_PROXY=1."""
     if req is None:
         try:
             from flask import request
@@ -42,7 +42,7 @@ def extrair_ip_cliente(req=None):
             return "127.0.0.1"
     if not req:
         return "127.0.0.1"
-    xf = req.headers.get("X-Forwarded-For")
+    xf = req.headers.get("X-Forwarded-For") if _CONFIA_PROXY else None
     if xf:
         return xf.split(",")[0].strip()
     return getattr(req, 'remote_addr', None) or "127.0.0.1"
