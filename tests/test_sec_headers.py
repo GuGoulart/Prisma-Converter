@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 os.environ.setdefault("PRISMA_DATA_DIR", tempfile.mkdtemp(prefix="prisma_test_data_"))
@@ -46,6 +47,20 @@ class TestCabecalhos(unittest.TestCase):
             caminho = u.split(")")[0]
             self.assertTrue(caminho.startswith("/static/fonts/"), caminho)
             self.assertEqual(self.c.get(caminho).status_code, 200, caminho)
+
+
+
+class TestIpCliente(unittest.TestCase):
+    """SEC-15 — X-Forwarded-For só é aceito com PRISMA_TRUST_PROXY=1."""
+
+    def test_ignora_x_forwarded_for_por_padrao(self):
+        from core import security
+        with app.test_request_context("/", headers={"X-Forwarded-For": "1.2.3.4"},
+                                      environ_base={"REMOTE_ADDR": "127.0.0.1"}):
+            from flask import request
+            self.assertEqual(security.extrair_ip_cliente(request), "127.0.0.1")
+            with unittest.mock.patch.object(security, "_CONFIA_PROXY", True):
+                self.assertEqual(security.extrair_ip_cliente(request), "1.2.3.4")
 
 
 if __name__ == "__main__":
