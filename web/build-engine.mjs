@@ -25,4 +25,9 @@ cpSync("node_modules/@ffmpeg/ffmpeg/dist/esm", `${DIST}vendor/ffmpeg`, {
     recursive: true,
     filter: (src) => !src.endsWith(".d.ts") && !src.endsWith(".map"),
 });
+// MuPDF (~9 MB) servido pelo próprio site: nada de código de CDN sem verificação
+mkdirSync(`${DIST}vendor/mupdf`, { recursive: true });
+for (const f of ["mupdf.js", "mupdf-wasm.js", "mupdf-wasm.wasm"]) {
+    cpSync(`node_modules/mupdf/dist/${f}`, `${DIST}vendor/mupdf/${f}`);
+}
 console.log("engine ok");

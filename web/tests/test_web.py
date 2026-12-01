@@ -32,8 +32,27 @@ def servidor():
     if not os.path.isfile(os.path.join(DIST, "engine", "api.js")):
         pytest.skip("Rode 'npm run build' antes")
 
+    # Aplica os mesmos cabeçalhos do Cloudflare (dist/_headers), inclusive a CSP
+    regras, atual = [], None
+    with open(os.path.join(DIST, "_headers"), encoding="utf-8") as f:
+        for linha in f:
+            if not linha.strip():
+                continue
+            if not linha[0].isspace():
+                atual = (linha.strip().rstrip("*"), []); regras.append(atual)
+            else:
+                k, v = linha.strip().split(":", 1); atual[1].append((k.strip(), v.strip()))
+
     class Handler(http.server.SimpleHTTPRequestHandler):
-        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript"}
+        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript",
+                          ".mjs": "text/javascript", ".wasm": "application/wasm"}
+
+        def end_headers(self):
+            for prefixo, cabecalhos in regras:
+                if self.path.startswith(prefixo):
+                    for k, v in cabecalhos:
+                        self.send_header(k, v)
+            super().end_headers()
 
         def log_message(self, *a):
             pass
@@ -79,6 +98,8 @@ def pagina(navegador, servidor):
     pg = ctx.new_page()
     erros = []
     pg.on("pageerror", lambda e: erros.append(str(e)))
+    # Qualquer bloqueio da Content-Security-Policy conta como erro
+    pg.on("console", lambda m: erros.append("CSP: " + m.text) if "Content Security Policy" in m.text else None)
     pg.on("request", lambda r: erros.append(f"POST escapou para o servidor: {r.url}") if r.method == "POST" else None)
     pg.erros = erros
     yield pg
@@ -396,6 +417,7 @@ def test_paginas_abrem_sem_erros(pagina):
 
 
 @pytest.mark.skipif(os.name != "nt", reason="usa a voz sintetizada do Windows para gerar a fala de teste")
+@pytest.mark.skipif(not shutil.which("powershell"), reason="A fala de teste é sintetizada com o Windows (System.Speech)")
 def test_transcricao_whisper(pagina, arquivos):
     """Whisper (modelo tiny, ~40 MB da Hugging Face) transcreve uma fala sintetizada."""
     wav = os.path.join(arquivos, "fala.wav")
@@ -407,3 +429,34 @@ def test_transcricao_whisper(pagina, arquivos):
     assert r["status"] == 200, r
     assert "transcription" in r["json"]["texto"].lower(), r["json"]["texto"]
     assert r["json"]["nome_download"] == "transcricao_fala.srt"
+
+
+# ── SEC-08: código da CDN só roda se o SHA-256 bater ─────────────────────────
+def test_csp_ativa(pagina):
+    r = pagina.goto(BASE + "/")
+    csp = r.headers.get("content-security-policy", "")
+    assert "script-src 'self'" in csp and "object-src 'none'" in csp, csp
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg local necessário para gerar os arquivos")
+def test_cdn_adulterada_e_recusada(pagina, arquivos):
+    """Se a CDN entregar um ffmpeg-core.js diferente do esperado, o Prisma não o executa."""
+    def adulterar(route):
+        resp = route.fetch()
+        route.fulfill(response=resp, body=resp.body() + b";globalThis.__adulterado = 1;")
+    pagina.route("**/ffmpeg-core.js", adulterar)
+    abrir(pagina, "/#audio")
+    r = chamar(pagina, "/api/converter", [("arquivo", arq(arquivos, "tom.wav")), ("formato", "mp3")])
+    assert r["status"] == 503 and "integridade" in r["json"]["erro"], r
+    assert not pagina.evaluate("globalThis.__adulterado === 1")
+
+
+def test_mupdf_vem_do_proprio_site(pagina, arquivos):
+    urls = []
+    pagina.on("request", lambda req: urls.append(req.url))
+    abrir(pagina)
+    r = chamar(pagina, "/api/pdf/comprimir", [("arquivo", arq(arquivos, "doc.pdf")), ("nivel", "media")])
+    assert r["status"] == 200, r
+    assert any(u.endswith("/vendor/mupdf/mupdf-wasm.wasm") for u in urls)
+    assert not any("cdn.jsdelivr.net/npm/mupdf" in u for u in urls)
+    assert not pagina.erros, pagina.erros

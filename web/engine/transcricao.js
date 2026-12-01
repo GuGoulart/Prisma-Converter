@@ -2,10 +2,9 @@
  * transcricao.js — Áudio → texto/SRT/JSON com Whisper rodando no navegador (transformers.js).
  * O modelo é baixado da Hugging Face na 1ª vez e fica no cache do navegador.
  */
-import { ErroUsuario, base } from "./util.js";
+import { CDN, ErroUsuario, base, urlVerificada } from "./util.js";
 import { paraWav16k } from "./midia.js";
 
-const TRANSFORMERS = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2";
 // No navegador, "medium"/"large" seriam pesados demais (centenas de MB): usam o small.
 const MODELOS = { tiny: "onnx-community/whisper-tiny", base: "onnx-community/whisper-base", small: "onnx-community/whisper-small" };
 const IDIOMAS = { pt: "portuguese", en: "english", es: "spanish" };
@@ -15,7 +14,14 @@ const _pipes = {};
 async function obterPipeline(modelo) {
     if (!_pipes[modelo]) {
         _pipes[modelo] = (async () => {
-            const { pipeline } = await import(/* @vite-ignore */ TRANSFORMERS);
+            // transformers.js e o onnxruntime vêm do jsDelivr, conferidos pelo SHA-256
+            const [modulo, ortMjs, ortWasm] = await Promise.all([
+                urlVerificada(CDN.transformers, "text/javascript"),
+                urlVerificada(`${CDN.ort}/ort-wasm-simd-threaded.asyncify.mjs`, "text/javascript"),
+                urlVerificada(`${CDN.ort}/ort-wasm-simd-threaded.asyncify.wasm`, "application/wasm"),
+            ]);
+            const { pipeline, env } = await import(/* @vite-ignore */ modulo);
+            env.backends.onnx.wasm.wasmPaths = { mjs: ortMjs, wasm: ortWasm };
             // "gpu" in navigator não garante uma placa utilizável: pede o adaptador de verdade
             let temGpu = false;
             try { temGpu = !!(await navigator.gpu?.requestAdapter()); } catch { /* sem WebGPU */ }

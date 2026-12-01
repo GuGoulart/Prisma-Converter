@@ -2,10 +2,10 @@
  * midia.js — Áudio e vídeo no navegador com ffmpeg.wasm.
  * Os argumentos do FFmpeg são os mesmos do core/audio_processor.py e core/video_processor.py.
  */
-import { CDN, ErroUsuario, ext, base, ehCelular } from "./util.js";
+import { CDN, ErroUsuario, ext, base, ehCelular, urlVerificada } from "./util.js";
 
 // Arquivos do @ffmpeg/ffmpeg copiados para /vendor/ffmpeg no build (o worker precisa
-// ser do mesmo domínio). O núcleo .wasm (~31 MB) vem do jsDelivr.
+// ser do mesmo domínio). O núcleo (~31 MB) vem do jsDelivr, conferido pelo SHA-256.
 const FFMPEG_JS = "/vendor/ffmpeg/index.js";
 
 let _ffmpeg = null;
@@ -19,7 +19,11 @@ async function obterFFmpeg() {
     const ff = new FFmpeg();
     ff.on("log", ({ message }) => { _logs.push(message); if (_logs.length > 400) _logs.shift(); });
     ff.on("progress", ({ progress }) => _aoProgresso?.(Math.max(0, Math.min(1, progress))));
-    await ff.load({ coreURL: `${CDN.ffmpegCore}/ffmpeg-core.js`, wasmURL: `${CDN.ffmpegCore}/ffmpeg-core.wasm` });
+    const [coreURL, wasmURL] = await Promise.all([
+        urlVerificada(`${CDN.ffmpegCore}/ffmpeg-core.js`, "text/javascript"),
+        urlVerificada(`${CDN.ffmpegCore}/ffmpeg-core.wasm`, "application/wasm"),
+    ]);
+    await ff.load({ coreURL, wasmURL });
     _ffmpeg = ff;
     return ff;
 }
