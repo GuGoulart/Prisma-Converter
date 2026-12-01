@@ -1,0 +1,52 @@
+# Dependências diretas do Prisma (app Windows / servidor local).
+#
+# NÃO instale a partir daqui: o requirements.txt é a versão travada, com hash de
+# cada pacote, gerada a partir deste arquivo. Para atualizar as versões:
+#
+#   pip install pip-tools
+#   pip-compile --generate-hashes --strip-extras --allow-unsafe requirements.in -o requirements.txt
+#
+# e rode os testes. O pip confere os hashes sozinho em "pip install -r requirements.txt".
+
+# ── Servidor local ───────────────────────────────────────────────────────────
+Flask>=3.0.0
+python-dotenv>=1.0.0
+
+# ── Segurança ────────────────────────────────────────────────────────────────
+cryptography>=42.0.0
+defusedxml>=0.7.1          # XML seguro (openpyxl e sanitizador de DOCX/XLSX/PPTX)
+
+# ── Texto, dados e planilhas ─────────────────────────────────────────────────
+chardet>=5.0.0
+pandas>=2.0.0
+numpy>=1.24.0
+openpyxl>=3.1.0
+xlsxwriter>=3.1.0          # usado pelo pandas (engine="xlsxwriter") ao gravar XLSX
+
+# ── PDF e documentos ─────────────────────────────────────────────────────────
+pymupdf>=1.23.0
+pdf2docx>=0.5.6
+pdfplumber>=0.10.0
+python-docx>=1.0.0
+python-pptx>=0.8.11
+
+# ── Microsoft Office (só é usado se o Office estiver instalado) ─────────────
+pywin32>=306; sys_platform == "win32"
+
+# ── Imagens, OCR e QR Code ───────────────────────────────────────────────────
+pillow>=10.3.0
+pillow-heif>=0.13.0
+opencv-python-headless>=4.8.0.76
+extcolors>=1.0.0
+pytesseract>=0.3.10
+qrcode[pil]>=7.4
+pyzbar>=0.1.9
+pyzipper>=0.3.6
+
+# ── Áudio e vídeo ────────────────────────────────────────────────────────────
+static-ffmpeg>=2.5.0
+faster-whisper>=1.0.0
+SpeechRecognition>=3.10.0  # só com consentimento explícito (ver SEC-02)
+
+# ── Download por link ────────────────────────────────────────────────────────
+yt-dlp>=2024.07.01         # CVE-2024-38519 corrigida em 2024.07.01

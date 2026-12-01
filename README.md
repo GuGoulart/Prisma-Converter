@@ -89,7 +89,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-O GitHub Actions ([release-windows.yml](.github/workflows/release-windows.yml)) roda os testes, gera os dois instaladores e publica a release. Para gerar localmente: `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version 1.0.0`. Requer Python 3.12, `pip install -r requirements.txt pyinstaller` e Inno Setup 6.
+O GitHub Actions ([release-windows.yml](.github/workflows/release-windows.yml)) roda os testes, gera os dois instaladores e publica a release. Para gerar localmente: `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version 1.0.0`. Requer Python 3.12, `pip install -r requirements.txt` (versões travadas com hash; para atualizar, edite o `requirements.in` e veja as instruções no topo dele), `pip install pyinstaller` e Inno Setup 6.
 
 ---
 
