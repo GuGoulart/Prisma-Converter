@@ -460,3 +460,19 @@ def test_mupdf_vem_do_proprio_site(pagina, arquivos):
     assert any(u.endswith("/vendor/mupdf/mupdf-wasm.wasm") for u in urls)
     assert not any("cdn.jsdelivr.net/npm/mupdf" in u for u in urls)
     assert not pagina.erros, pagina.erros
+
+
+def test_aviso_historico_salvo(pagina, arquivos):
+    """SEC-22: ao guardar o histórico, a tela avisa que os arquivos ficam sem senha no navegador."""
+    abrir(pagina, "/#converter")
+    pagina.set_input_files("#convDrop input", os.path.join(arquivos, "dados.csv"))
+    pagina.click('[data-target="json"]')
+    pagina.click("#convGo")
+    pagina.wait_for_selector(".done", timeout=60000)
+    pagina.goto(BASE + "/#historico")
+    pagina.wait_for_selector("#pol")
+    assert "somem quando você fecha" in pagina.inner_text("#polAviso")
+    pagina.select_option("#pol", "Nunca")
+    assert "sem senha" in pagina.inner_text("#polAviso")
+    assert not pagina.erros, pagina.erros
+

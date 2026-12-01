@@ -179,6 +179,10 @@ const S = {
   policy:POLITICAS[store.get("prisma_politica")]!==undefined?store.get("prisma_politica"):"Ao fechar o app"
 };
 const persistir = ()=>POLITICAS[S.policy]>0;
+/* Os arquivos guardados ficam sem cifra no navegador (IndexedDB) */
+const avisoPolitica = ()=>persistir()
+  ? `Os arquivos ficam salvos ${WEB?"neste navegador":"no navegador do app"}, sem senha: qualquer pessoa com acesso a este perfil do computador pode abri-los.`
+  : "Os arquivos só ficam na memória e somem quando você fecha o app.";
 function addHist(blob,name,tool){
   const e={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name,tool,size:blob.size,t:Date.now(),blob};
   S.history.unshift(e);
@@ -431,7 +435,8 @@ function vHistorico(){
   </section>
   <div class="histbar">
     <div class="field" style="min-width:240px"><label for="pol">Apagar arquivos automaticamente</label>
-      <select class="inp" id="pol">${Object.keys(POLITICAS).map(o=>`<option ${o===S.policy?"selected":""}>${o}</option>`).join("")}</select></div>
+      <select class="inp" id="pol">${Object.keys(POLITICAS).map(o=>`<option ${o===S.policy?"selected":""}>${o}</option>`).join("")}</select>
+      <span class="hint" id="polAviso">${avisoPolitica()}</span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn2" type="button" id="zipAll">Baixar tudo (.zip)</button><button class="btn2 danger" type="button" id="wipe">Apagar tudo</button></div>
   </div>
   <div class="panel" style="padding:8px 18px">
@@ -485,6 +490,7 @@ function wire(){
     S.policy=pol.value; store.set("prisma_politica",S.policy);
     if(persistir()){ for(const e of S.history) await IDB.put(e); } else await IDB.limpar();
     toast("Política salva: "+pol.value.toLowerCase()+".");
+    const av=$("#polAviso"); if(av) av.textContent=avisoPolitica();
   };
   const za=$("#zipAll"); if(za) za.onclick=async()=>{toast("Preparando o .zip…");salvarBlob(await zipar(S.history),"prisma_arquivos.zip");};
   const wp=$("#wipe"); if(wp) wp.onclick=()=>{$("#wipeDlg").classList.add("on");$("#wipeOk").focus();};
