@@ -11,7 +11,7 @@ import logging
 import yt_dlp
 from werkzeug.utils import secure_filename
 
-from core.utils import caminho_download, formatar_tamanho, DOWNLOAD_FOLDER
+from core.utils import caminho_download, formatar_tamanho, erro_seguro, DOWNLOAD_FOLDER
 
 
 log = logging.getLogger(__name__)
@@ -230,7 +230,8 @@ def baixar_video_por_link(
         msg = str(de)
         if "Unsupported URL" in msg or "No suitable extractor" in msg:
             return False, "URL não suportada ou privada. Verifique o link enviado.", "", ""
-        return False, f"Erro ao baixar o vídeo: {msg.split(';')[-1]}", "", ""
+        # Detalhes (caminhos, URLs internas) ficam só no log do servidor
+        return False, f"Erro ao baixar o vídeo: {erro_seguro(msg.split(';')[-1])}", "", ""
     except Exception as e:
         log.exception("[video_downloader] Exceção inesperada no download")
-        return False, f"Erro no processamento da URL: {str(e)}", "", ""
+        return False, f"Erro no processamento da URL: {erro_seguro(e)}", "", ""
