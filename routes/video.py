@@ -27,7 +27,7 @@ from core.video_processor import (
     converter_formato_video, compressor_video, remover_audio_video, capturar_foto_video,
     FORMATOS_VIDEO_SUPORTADOS, BITRATES_MP3
 )
-from core.video_downloader import baixar_video_por_link, obter_progresso_download
+from core.video_downloader import baixar_video_por_link, obter_progresso_download, RE_TASK_ID
 from core.utils import (
     caminho_upload, caminho_download, formatar_tamanho, erro_seguro,
     registrar_saida_historico
@@ -424,6 +424,8 @@ def api_capturar_foto():
 @video_bp.route("/api/video/progresso/<task_id>", methods=["GET"])
 def api_video_progresso(task_id: str):
     """Retorna o progresso em porcentagem real de um download em andamento."""
+    if not RE_TASK_ID.match(task_id or ""):
+        return jsonify({"erro": "task_id inválido."}), 400
     return jsonify(obter_progresso_download(task_id))
 
 

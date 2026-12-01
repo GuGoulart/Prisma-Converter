@@ -42,6 +42,10 @@ def _limpar_progresso_antigo():
             del _PROGRESS_STORE[k]
 
 
+MAX_DOWNLOAD_BYTES = 2 * 1024 ** 3   # 2 GB por download
+RE_TASK_ID = re.compile(r"^[A-Za-z0-9-]{8,64}$")
+
+
 def _url_publica(url: str) -> bool:
     """Aceita só http(s) para hosts públicos — bloqueia localhost e IPs de rede interna (SSRF)."""
     import ipaddress
@@ -78,6 +82,8 @@ def baixar_video_por_link(
         return False, "Informe uma URL pública válida (ex: https://youtube.com/watch?...)", "", ""
 
     _limpar_progresso_antigo()
+    if task_id and not RE_TASK_ID.match(task_id):
+        task_id = None
 
     formato_saida = formato_saida.lower().strip()
     if formato_saida not in ["mp4", "mp3"]:
@@ -130,6 +136,12 @@ def baixar_video_por_link(
         'no_warnings': True,
         'overwrites': True,
         'progress_hooks': [progress_hook],
+        # Só sites com extrator próprio: o extrator "generic" baixaria QUALQUER URL e
+        # seguiria links achados dentro da página (que podem apontar para a rede
+        # interna, driblando a checagem de _url_publica feita só na URL inicial)
+        'allowed_extractors': ['default', '-generic'],
+        'max_filesize': MAX_DOWNLOAD_BYTES,   # um link não pode encher o disco
+        'restrictfilenames': True,
         'socket_timeout': 30,
         'retries': 10,
         'fragment_retries': 10,
@@ -216,7 +228,7 @@ def baixar_video_por_link(
     except yt_dlp.utils.DownloadError as de:
         log.error(f"[video_downloader] Erro no download: {de}")
         msg = str(de)
-        if "Unsupported URL" in msg:
+        if "Unsupported URL" in msg or "No suitable extractor" in msg:
             return False, "URL não suportada ou privada. Verifique o link enviado.", "", ""
         return False, f"Erro ao baixar o vídeo: {msg.split(';')[-1]}", "", ""
     except Exception as e:
