@@ -20,6 +20,9 @@ const ICON = {
   historico:'<circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12V3a9 9 0 0 1 9 9z" fill="var(--ic)"/><path d="M12 7v5h4" fill="none" stroke="currentColor" stroke-width="2"/>'
 };
 const ico = k=>`<span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24">${ICON[k]}</svg></span>`;
+/* Cabeçalho colorido de cada seção, com o ícone grande à direita */
+const HB={converter:"pink",pdf:"blue",arquivos:"night",imagem:"pink",audio:"blue",video:"night",historico:"outline"};
+const head=(sec,title,desc,meta)=>`<header class="head hb-${HB[sec]}"><div><h1>${title}</h1>${desc?`<p>${desc}</p>`:""}${meta?`<p class="hmeta">${meta}</p>`:""}</div><svg class="glyph" viewBox="0 0 24 24" aria-hidden="true">${ICON[sec]}</svg></header>`;
 const SECTIONS = [
   ["inicio","Início"],["converter","Converter"],["pdf","PDF"],["arquivos","Arquivos"],
   ["imagem","Imagem e QR"],["audio","Áudio"],["video","Vídeo"],["historico","Histórico"]
@@ -120,7 +123,7 @@ function segundos(s){
 }
 let toastT;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("on"),3200);}
-const extBadge = n=>{const e=ext(n);return `<span class="ext k-${kind(e)}">${esc(e.slice(0,4))}</span>`;};
+const extBadge = (n,big)=>{const e=ext(n);return `<span class="ext k-${kind(e)}${big?" big":""}">${esc(e.slice(0,4))}</span>`;};
 const fileRow = (f,i,removable)=>`<li class="file">${extBadge(f.name)}<div><b>${esc(f.name)}</b><span>${size(f.size)}</span></div>${removable?`<button class="x" type="button" data-rm="${i}" aria-label="Remover ${esc(f.name)}">✕</button>`:""}</li>`;
 const LINK_WINDOWS = `<a href="#inicio" data-baixar-windows>app gratuito para Windows</a>`;
 
@@ -176,7 +179,17 @@ function addHist(blob,name,tool){
   const e={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name,tool,size:blob.size,t:Date.now(),blob};
   S.history.unshift(e);
   if(persistir()) IDB.put(e);
+  renderMeter();
   return e;
+}
+/* Resumo do histórico por tipo (medidor da barra lateral e topo do Histórico) */
+const KLAB={doc:"Documentos",img:"Imagens",data:"Dados",media:"Áudio e vídeo"};
+function byKind(){const t={doc:0,img:0,data:0,media:0};S.history.forEach(r=>t[kind(ext(r.name))]+=r.size);return t;}
+function renderMeter(){
+  const m=$("#meter"); if(!m) return; const h=S.history;
+  if(!h.length){m.innerHTML=`<span class="mt">No histórico</span><b>Nenhum arquivo ainda</b>`;return;}
+  const t=byKind(), tot=Object.values(t).reduce((a,b)=>a+b,0)||1;
+  m.innerHTML=`<span class="mt">No histórico</span><b>${h.length} ${h.length===1?"arquivo":"arquivos"}, ${size(tot)}</b><span class="mbar">${Object.entries(t).filter(e=>e[1]).map(([k,v])=>`<i class="k-${k}" style="width:${v/tot*100}%" title="${KLAB[k]}"></i>`).join("")}</span>`;
 }
 async function carregarHistorico(){
   if(!persistir()){ IDB.limpar(); return; }
@@ -185,6 +198,7 @@ async function carregarHistorico(){
     if(agora-e.t>lim) IDB.del(e.id); else S.history.push(e);
   }
   S.history.sort((a,b)=>b.t-a.t);
+  renderMeter();
   if(route==="historico") render();
 }
 function salvarBlob(blob,nome){
@@ -224,7 +238,7 @@ new MutationObserver(applySkin).observe(document.documentElement,{attributeFilte
 /* ---------- Componentes ---------- */
 function dropzone(id,{accept="",multi=false,label}){
   return `<label class="drop" id="${id}" tabindex="0">
-    <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M24 32V10m0 0-8 8m8-8 8 8"/><path d="M8 30v8h32v-8"/></svg>
+    <svg class="ill" viewBox="0 0 80 64" aria-hidden="true"><g class="s1"><rect x="36" y="8" width="28" height="38" rx="2" transform="rotate(12 50 27)"/></g><g class="s2"><rect x="16" y="10" width="28" height="38" rx="2" transform="rotate(-11 30 29)"/></g><g class="s3"><path d="M26 5h19l9 9v42H26z" fill="var(--surf)" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M45 5v9h9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M40 46V25m0 0-7 7m7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.8"/></g></svg>
     <span class="big">${label||(multi?"Solte os arquivos aqui":"Solte o arquivo aqui")}</span>
     <small>ou clique pra escolher${accept?" ("+esc(accept.split(",")[0].replace("image/*","imagens").replace("audio/*","áudios").replace("video/*","vídeos"))+")":""}</small>
     <input type="file" ${accept?`accept="${accept}"`:""} ${multi?"multiple":""}>
@@ -248,7 +262,7 @@ function progresso(host,label){
   };
 }
 function doneBox(e,extra=""){
-  return `<div class="done" role="status"><b>Pronto.</b><ul class="files"><li class="file">${extBadge(e.name)}<div><b>${esc(e.name)}</b><span>${size(e.size)}</span></div></li></ul>${extra}<div class="row"><button class="go" type="button" data-dl="${e.id}">Baixar</button><button class="btn2" type="button" data-again>Fazer outro</button></div></div>`;
+  return `<div class="done" role="status"><div class="dtop">${extBadge(e.name,true)}<div class="dtx"><span class="dok">Pronto</span><b>${esc(e.name)}</b><span>${size(e.size)}</span></div><svg class="stamp" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19" fill="currentColor"/><path d="m12 21 6.5 6.5L31 15" fill="none" stroke="var(--hot)" stroke-width="4.2"/></svg></div>${extra}<div class="row"><button class="go" type="button" data-dl="${e.id}">Baixar</button><button class="btn2" type="button" data-again>Fazer outro</button></div></div>`;
 }
 const erroBox = (m,html=false)=>`<p class="err" role="alert">${html?m:esc(m)}</p>`;
 
@@ -349,17 +363,21 @@ function vConverter(){
     ? `<p class="note" style="margin:0">Escolha um arquivo pra ver os formatos disponíveis.</p>`
     : !alvos.length
     ? erroBox(motivoSemConversao(e),true)
-    : `<div class="swatches" role="group" aria-label="Formato de saída">${alvos.map(a=>`<button type="button" class="sw" data-target="${a}" aria-pressed="${c.target===a}">${a}</button>`).join("")}</div>
+    : `<div class="route" id="route" aria-label="${e.toUpperCase()} para ${c.target?c.target.toUpperCase():"formato a escolher"}">${extBadge(c.file.name,true)}<span class="rail"><i class="rin"></i><svg class="rprism" viewBox="0 0 38 38" aria-hidden="true"><path d="M19 4 34 33H4z"/></svg><i class="rout ${c.target?"k-"+kind(c.target):"none"}"></i></span>${c.target?`<span class="ext big k-${kind(c.target)}">${c.target}</span>`:`<span class="ext big ghost">?</span>`}</div>
+       <div class="swatches" role="group" aria-label="Formato de saída">${alvos.map(a=>`<button type="button" class="sw" data-target="${a}" aria-pressed="${c.target===a}">${a}</button>`).join("")}</div>
        ${c.target==="pdf"&&["csv","xlsx","json"].includes(e)?`<div class="field"><span class="lab">Orientação do PDF</span><div class="seg" data-orient>${["Retrato","Paisagem"].map(o=>`<button type="button" aria-pressed="${c.orient===o}">${o}</button>`).join("")}</div></div>`:""}
        <div id="convOut"><button class="go" type="button" id="convGo" ${c.target?"":"disabled"}>${c.target?"Converter para "+c.target.toUpperCase():"Escolha um formato"}</button></div>`;
-  return `<div class="head"><div><h1>Converter arquivo</h1><p>Um arquivo por vez. O resultado fica no histórico.</p></div></div>
-  <div class="work">
+  const nEntrada=Object.values(CONVERSOES).filter(v=>v.length).length;
+  return `${head("converter","Converter arquivo","Um arquivo por vez. O resultado fica no histórico.",`${nEntrada} formatos de entrada`)}
+  ${!c.file
+    ? `<div class="work one"><section class="panel">${dropzone("convDrop",{label:"Solte o arquivo que você quer converter"})}</section></div>`
+    : `<div class="work conv">
     <section class="panel"><span class="t">Arquivo</span>
-      ${c.file?`<ul class="files">${fileRow(c.file,0,true)}</ul>${dropzone("convDrop",{label:"Solte outro pra trocar"})}`:dropzone("convDrop",{})}
+      <ul class="files">${fileRow(c.file,0,true)}</ul>${dropzone("convDrop",{label:"Solte outro pra trocar"})}
     </section>
     <section class="panel"><span class="t">Converter para</span>${right}</section>
-  </div>
-  <details class="formats"><summary>Formatos aceitos${WEB?" nesta versão":" neste computador"}</summary>
+  </div>`}
+  <details class="formats" ${c.file?"":"open"}><summary>Formatos aceitos${WEB?" nesta versão":" neste computador"}</summary>
     <table class="stack"><thead><tr><th>De</th><th>Para</th></tr></thead><tbody>
     ${Object.entries(CONVERSOES).filter(([,v])=>v.length).map(([k,v])=>`<tr><td data-l="De"><b>${k.toUpperCase()}</b></td><td data-l="Para">${v.map(x=>x.toUpperCase()).join(", ")}</td></tr>`).join("")}
     </tbody></table>
@@ -381,7 +399,7 @@ function vTools(sec){
   const g=TOOLS[sec], cur=g.items.find(i=>i.id===S.tool[sec])||g.items[0]; S.tool[sec]=cur.id;
   const need=cur.nofile?"":cur.multi?`Adicione ${cur.min?"pelo menos "+cur.min:"um ou mais"} arquivos.`:"Adicione um arquivo.";
   const soWin = WEB&&cur.soWindows;
-  return `<div class="head"><div><h1>${g.title}</h1><p>${g.desc}</p></div></div>
+  return `${head(sec,g.title,g.desc,`${g.items.length} ferramentas`)}
   <div class="chips" role="tablist" aria-label="Ferramentas">${g.items.map(i=>`<button class="chip" role="tab" type="button" data-tool="${i.id}" aria-selected="${i.id===cur.id}">${i.name}</button>`).join("")}</div>
   <div class="work">
     ${cur.nofile?"":`<section class="panel"><span class="t">${cur.multi?"Arquivos":"Arquivo"}</span>
@@ -398,8 +416,15 @@ function vTools(sec){
 
 function vHistorico(){
   const h=S.history;
-  if(!h.length) return `<div class="head"><div><h1>Histórico</h1></div></div><div class="panel empty"><h2>Nada por aqui ainda</h2><p class="note">Tudo o que você converter ou processar aparece aqui.</p><a class="go" href="#converter" style="text-decoration:none">Converter um arquivo</a></div>`;
-  return `<div class="head"><div><h1>Histórico</h1><p>Arquivos gerados por você. Eles ficam só ${WEB?"neste navegador":"no seu computador"}.</p></div></div>
+  if(!h.length) return `${head("historico","Histórico","Tudo o que você gerar aparece aqui.")}<div class="panel empty"><h2>Nada por aqui ainda</h2><p class="note">Tudo o que você converter ou processar aparece aqui.</p><a class="go" href="#converter" style="text-decoration:none">Converter um arquivo</a></div>`;
+  const t=byKind(), tot=Object.values(t).reduce((a,b)=>a+b,0)||1;
+  return `${head("historico","Histórico",`Arquivos gerados por você. Eles ficam só ${WEB?"neste navegador":"no seu computador"}.`)}
+  <section class="hsum" aria-label="Resumo do histórico">
+    <div class="hn"><b>${h.length}</b><span>${h.length===1?"arquivo":"arquivos"}</span></div>
+    <div class="hn"><b>${size(tot)}</b><span>no total</span></div>
+    <div class="hk"><div class="kbar">${Object.entries(t).filter(e=>e[1]).map(([k,v])=>`<i class="k-${k}" style="width:${v/tot*100}%"></i>`).join("")}</div>
+      <div class="legend">${Object.entries(t).filter(e=>e[1]).map(([k,v])=>`<span><i class="k-${k}"></i>${KLAB[k]}, ${size(v)}</span>`).join("")}</div></div>
+  </section>
   <div class="histbar">
     <div class="field" style="min-width:240px"><label for="pol">Apagar arquivos automaticamente</label>
       <select class="inp" id="pol">${Object.keys(POLITICAS).map(o=>`<option ${o===S.policy?"selected":""}>${o}</option>`).join("")}</select></div>
@@ -421,6 +446,7 @@ function render(){
   v.innerHTML = VIEWS[route]?VIEWS[route]():vTools(route);
   $("#nav").innerHTML = SECTIONS.filter(x=>x[0]!=="inicio").map(([k,n])=>`<a href="#${k}" ${k===route?'aria-current="page"':""}>${ico(k)}${n}</a>`).join("");
   wire();
+  renderMeter();
   syncTrack(true);
 }
 function go(){
@@ -484,6 +510,7 @@ document.addEventListener("click",e=>{if(e.target.classList.contains("veil"))e.t
 async function runConvert(){
   const c=S.conv, host=$("#convOut");
   const p=progresso(host,`Convertendo ${c.file.name} para ${c.target.toUpperCase()}…`);
+  const rt=$("#route"); if(rt) rt.classList.add("run");
   try{
     const f=fd({destino:c.target,orientacao:c.orient==="Paisagem"?"paisagem":"retrato",autodestruicao:"instant"},[c.file]);
     const {json}=await chamar("/api/converter/arquivo",f);
@@ -502,6 +529,8 @@ async function runConvert(){
   }catch(e){
     host.innerHTML=erroBox(e.message)+`<button class="go" type="button" id="convGo">Tentar de novo</button>`;
     $("#convGo").onclick=runConvert;
+  }finally{
+    if(rt) rt.classList.remove("run");
   }
 }
 async function runTool(){
