@@ -357,43 +357,51 @@ def validar_mime_type(request_file, extensoes_permitidas: set) -> bool:
     return ct in MIME_ACEITOS
 
 
-def verificar_zip_bomb(caminho_zip: str) -> bool:
+# DOCX/XLSX/PPTX também são ZIPs: as bibliotecas e o Office descomprimem tudo ao abrir.
+EXT_OOXML = {"docx", "xlsx", "pptx", "docm", "xlsm", "pptm"}
+ZIP_BOMB_MAX_BYTES_OOXML = 512 * 1024 * 1024   # documentos grandes legítimos passam
+ZIP_BOMB_MAX_ENTRADAS = 10_000
+ZIP_BOMB_MAX_RATIO_ENTRADA = 200                # por arquivo interno grande
+_ZIP_BOMB_MIN_ANALISE = 10 * 1024 * 1024        # arquivos pequenos podem ter razão alta à toa
+
+
+def verificar_zip_bomb(caminho_zip: str, ext: str = "zip") -> bool:
     """
-    Verifica se um arquivo ZIP é uma Zip Bomb (arquivo comprimido armadilhado).
+    Verifica se um ZIP (ou DOCX/XLSX/PPTX, que são ZIPs) é uma Zip Bomb.
 
-    Critérios de rejeição:
-    - Tamanho total descomprimido > ZIP_BOMB_MAX_BYTES (padrão: 100 MB)
-    - Razão comprimido/descomprimido > ZIP_BOMB_MAX_RATIO (padrão: 100x)
-
-    Args:
-        caminho_zip: Caminho para o arquivo ZIP a ser verificado.
+    Rejeita se:
+    - o total descomprimido passa do limite (100 MB para .zip, 512 MB para Office);
+    - há mais de ZIP_BOMB_MAX_ENTRADAS arquivos internos;
+    - a razão de compressão global passa de ZIP_BOMB_MAX_RATIO, ou a de um arquivo
+      interno grande passa de ZIP_BOMB_MAX_RATIO_ENTRADA;
+    - (Office) o arquivo nem é um ZIP válido.
 
     Returns:
-        True se o arquivo é seguro; False se for suspeito de Zip Bomb.
-
-    Raises:
-        zipfile.BadZipFile: Se o arquivo não for um ZIP válido.
+        True se o arquivo é seguro; False se for suspeito.
     """
+    ext = (ext or "zip").lower()
+    limite = ZIP_BOMB_MAX_BYTES_OOXML if ext in EXT_OOXML else ZIP_BOMB_MAX_BYTES
     try:
         tamanho_zip = os.path.getsize(caminho_zip)
         total_descomprimido = 0
-
         with zipfile.ZipFile(caminho_zip, "r") as zf:
-            for info in zf.infolist():
-                total_descomprimido += info.file_size
-                # Rejeita imediatamente se já passou do limite
-                if total_descomprimido > ZIP_BOMB_MAX_BYTES:
-                    return False
-
-        # Verifica razão de compressão (evita 1GB comprimido para 1TB)
-        if tamanho_zip > 0 and total_descomprimido > 0:
-            ratio = total_descomprimido / tamanho_zip
-            if ratio > ZIP_BOMB_MAX_RATIO:
+            infos = zf.infolist()
+            if len(infos) > ZIP_BOMB_MAX_ENTRADAS:
                 return False
-
+            for info in infos:
+                total_descomprimido += info.file_size
+                if total_descomprimido > limite:
+                    return False
+                if info.file_size > _ZIP_BOMB_MIN_ANALISE and \
+                        info.file_size / max(info.compress_size, 1) > ZIP_BOMB_MAX_RATIO_ENTRADA:
+                    return False
+        if tamanho_zip > 0 and total_descomprimido > _ZIP_BOMB_MIN_ANALISE:
+            if total_descomprimido / tamanho_zip > ZIP_BOMB_MAX_RATIO:
+                return False
         return True
     except zipfile.BadZipFile:
-        # Não é um ZIP — deixa a validação de magic bytes lidar com isso
-        return True
+        # Documento Office que não é ZIP é inválido; outros formatos seguem para o magic bytes
+        return ext not in EXT_OOXML
     except OSError:
         return False
+
