@@ -15,7 +15,11 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12", cache: pip }
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: pip install -r requirements.txt pytest
+      # requirements.txt é travado com hashes: o pip recusa qualquer pacote adulterado
+      - run: pip install --require-hashes -r requirements.txt
+      - run: pip install pytest pip-audit
+      - name: Vulnerabilidades conhecidas nas dependências
+        run: pip-audit -r requirements.txt --require-hashes --disable-pip
       - run: python -m pytest -q tests
 
   web:
