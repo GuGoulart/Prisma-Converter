@@ -4,6 +4,9 @@
 {
   "name": "prisma-converter",
   "compatibility_date": "2026-11-01",
+  // Endereço público prisma-converter.<conta>.workers.dev e prévias por branch
+  "workers_dev": true,
+  "preview_urls": true,
   "assets": {
     "directory": "./web/dist",
     // Página 404 própria do site (web/dist/404.html)
