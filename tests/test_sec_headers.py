@@ -1,0 +1,52 @@
+"""
+SEC-12 — CSP no app Windows e nenhuma dependência externa (fontes servidas localmente).
+"""
+import glob
+import os
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+os.environ.setdefault("PRISMA_DATA_DIR", tempfile.mkdtemp(prefix="prisma_test_data_"))
+
+from app import app  # noqa: E402
+
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class TestCabecalhos(unittest.TestCase):
+    def setUp(self):
+        self.c = app.test_client()
+
+    def test_csp_e_cabecalhos(self):
+        r = self.c.get("/")
+        csp = r.headers.get("Content-Security-Policy", "")
+        for diretiva in ("default-src 'self'", "script-src 'self'", "object-src 'none'",
+                         "frame-ancestors 'self'", "font-src 'self'", "connect-src 'self'"):
+            self.assertIn(diretiva, csp)
+        self.assertNotIn("unsafe-eval", csp)
+        self.assertEqual(r.headers.get("Cross-Origin-Opener-Policy"), "same-origin")
+        self.assertIn("camera=()", r.headers.get("Permissions-Policy", ""))
+
+    def test_sem_recursos_externos_nos_templates(self):
+        for t in glob.glob(os.path.join(RAIZ, "templates", "*.html")):
+            texto = open(t, encoding="utf-8").read()
+            with self.subTest(template=os.path.basename(t)):
+                self.assertNotIn("googleapis", texto)
+                self.assertNotIn("gstatic", texto)
+                self.assertNotIn("<script>", texto, "script inline seria bloqueado pela CSP")
+
+    def test_fontes_locais(self):
+        css = self.c.get("/static/fonts/fonts.css")
+        self.assertEqual(css.status_code, 200)
+        urls = [u for u in css.get_data(as_text=True).split("url(")[1:]]
+        self.assertGreaterEqual(len(urls), 4)
+        for u in urls:
+            caminho = u.split(")")[0]
+            self.assertTrue(caminho.startswith("/static/fonts/"), caminho)
+            self.assertEqual(self.c.get(caminho).status_code, 200, caminho)
+
+
+if __name__ == "__main__":
+    unittest.main()
