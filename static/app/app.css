@@ -163,6 +163,7 @@ main{padding:clamp(18px,2.6vw,36px) clamp(16px,3vw,44px) 48px;max-width:1720px;w
 .field{display:flex;flex-direction:column;gap:6px}
 .field label,.field .lab{font-weight:700;font-size:15px}
 .field .hint{font-size:14px;color:var(--soft)}
+.histbar .field .hint{display:block;max-width:52ch}
 .inp,select.inp,textarea.inp{width:100%;font-size:16px;padding:11px 14px;min-height:46px;border-radius:var(--r-sm);border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
 .inp:focus{border-color:var(--ink);outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--hot) 55%,transparent)}
 .rangebox{display:flex;align-items:center;gap:12px}
