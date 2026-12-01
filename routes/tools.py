@@ -5,7 +5,7 @@ import logging
 from flask import Blueprint, request, send_file, jsonify
 
 from core.limites import limitar_concorrencia
-from core.security import rate_limit_required, validar_csrf
+from core.security import rate_limit_required, validar_csrf, parece_imagem
 from core.qr_tools import gerar_qrcode, ler_qrcode
 from core.image_tools import extrair_paleta
 from core.utils import (
@@ -64,6 +64,8 @@ def api_ler_qr():
     f.save(entrada)
 
     try:
+        if not parece_imagem(entrada):
+            return erro_json("O arquivo enviado não é uma imagem (PNG, JPG, WEBP, GIF, BMP ou HEIC).", 400)
         resultados = ler_qrcode(entrada)
         return jsonify({"codigos": resultados})
     except Exception as e:
@@ -96,6 +98,8 @@ def api_paleta_cores():
     f.save(entrada)
 
     try:
+        if not parece_imagem(entrada):
+            return erro_json("O arquivo enviado não é uma imagem (PNG, JPG, WEBP, GIF, BMP ou HEIC).", 400)
         paleta = extrair_paleta(entrada, n_cores=n_cores)
         return jsonify({"paleta": paleta})
     except Exception as e:

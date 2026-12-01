@@ -2,6 +2,16 @@ import fitz
 import os
 import zipfile
 
+
+def abrir_pdf(caminho: str):
+    """Abre o arquivo SÓ como PDF. Sem isso o MuPDF escolhe o parser pela extensão ou
+    pelo conteúdo (XPS, EPUB, SVG, HTML...), ampliando a superfície de ataque."""
+    with open(caminho, "rb") as f:
+        inicio = f.read(1024)
+    if b"%PDF-" not in inicio:
+        raise ValueError("O arquivo enviado não é um PDF válido.")
+    return fitz.open(caminho, filetype="pdf")
+
 def mesclar_pdfs(arquivos_entrada: list, caminho_saida: str):
     """
     Mescla uma lista de arquivos PDF em um único arquivo.
@@ -11,7 +21,7 @@ def mesclar_pdfs(arquivos_entrada: list, caminho_saida: str):
         
     resultado = fitz.open()
     for caminho in arquivos_entrada:
-        with fitz.open(caminho) as doc:
+        with abrir_pdf(caminho) as doc:
             resultado.insert_pdf(doc)
     
     resultado.save(caminho_saida)
@@ -26,7 +36,7 @@ def dividir_pdf(arquivo_entrada: str, caminho_saida_zip: str, modo: str = "indiv
     - "fixo": Divide a cada N páginas (parametro = N).
     - "custom": Intervalos específicos (parametro = "1-2, 4-5").
     """
-    with fitz.open(arquivo_entrada) as doc:
+    with abrir_pdf(arquivo_entrada) as doc:
         total_paginas = doc.page_count
         
         pasta_temp = caminho_saida_zip + "_temp"
@@ -97,7 +107,7 @@ def proteger_pdf(arquivo_entrada: str, senha: str, caminho_saida: str):
     """
     Adiciona uma senha (user_pw) para abrir o PDF.
     """
-    with fitz.open(arquivo_entrada) as doc:
+    with abrir_pdf(arquivo_entrada) as doc:
         perm = int(fitz.PDF_PERM_PRINT | fitz.PDF_PERM_COPY)
         doc.save(
             caminho_saida, 
@@ -112,7 +122,7 @@ def desproteger_pdf(arquivo_entrada: str, senha: str, caminho_saida: str):
     """
     Remove a senha de um PDF criptografado.
     """
-    doc = fitz.open(arquivo_entrada)
+    doc = abrir_pdf(arquivo_entrada)
     if not doc.is_encrypted:
         doc.save(caminho_saida)
         doc.close()
@@ -138,7 +148,7 @@ def comprimir_pdf(arquivo_entrada: str, caminho_saida: str, nivel: str = "media"
     except ImportError:
         Image = None
 
-    doc = fitz.open(arquivo_entrada)
+    doc = abrir_pdf(arquivo_entrada)
 
     if nivel in ("media", "alta") and Image is not None:
         quality = 40 if nivel == "alta" else 75
@@ -195,7 +205,7 @@ def adicionar_marca_dagua(arquivo_entrada: str, texto: str, caminho_saida: str, 
     """
     Adiciona uma marca d'água de texto semi-transparente no centro de todas as páginas.
     """
-    doc = fitz.open(arquivo_entrada)
+    doc = abrir_pdf(arquivo_entrada)
     for pagina in doc:
         retangulo = pagina.rect
         # Cabe na largura (Helvetica ≈ 0,55 × tamanho por caractere) e fica centralizado
@@ -218,7 +228,7 @@ def extrair_imagens_pdf(arquivo_entrada: str, caminho_saida_zip: str):
     """
     Extrai todas as imagens do PDF e compacta em um ZIP.
     """
-    doc = fitz.open(arquivo_entrada)
+    doc = abrir_pdf(arquivo_entrada)
     pasta_temp = caminho_saida_zip + "_temp"
     os.makedirs(pasta_temp, exist_ok=True)
     
@@ -262,7 +272,7 @@ def manipular_paginas_pdf(arquivo_entrada: str, caminho_saida: str, remover: str
     remover: ex. "1, 3-5"
     rotacionar: ex. "2:90, 4:180"
     """
-    doc = fitz.open(arquivo_entrada)
+    doc = abrir_pdf(arquivo_entrada)
     total_paginas = doc.page_count
     
     # 1. Parse rotacoes (formato: "pagina:graus, pagina:graus")
