@@ -46,6 +46,8 @@ const varios = (campos)=>(v,files)=>fd(campos(v),files,"arquivos");
 const kbps = s=>String(s).replace(/\D/g,"")+"k";
 const listaPaginas = s=>String(s||"").split(",").map(x=>x.trim()).filter(x=>/^\d+$/.test(x));
 
+/* Transcrição: o áudio só vai para a nuvem (Google) se o usuário marcar esta opção */
+const NUVEM = "Se a IA local falhar, enviar o áudio para o Google transcrever";
 const TOOLS = {
   pdf:{title:"Ferramentas de PDF",desc:"Junte, separe, proteja e ajuste PDFs.",items:[
     {id:"mesclar",name:"Mesclar PDFs",desc:"Junta vários PDFs em um só, na ordem da lista.",accept:".pdf",multi:true,min:2,verb:"Mesclar PDFs",api:"/api/pdf/mesclar",fields:[],form:varios(()=>({}))},
@@ -89,8 +91,10 @@ const TOOLS = {
     {id:"velocidade",name:"Velocidade",desc:"Deixa o áudio mais rápido ou mais lento.",accept:"audio/*",verb:"Mudar velocidade",api:"/api/velocidade",fields:[rng("Velocidade",0.5,2,0.05,1.25,"×")],form:um(v=>({fator:v["Velocidade"]}))},
     {id:"inverter",name:"Inverter",desc:"Toca o áudio de trás pra frente.",accept:"audio/*",verb:"Inverter áudio",api:"/api/inverter",fields:[],form:um(()=>({}))},
     {id:"transcrever",name:"Transcrever",desc:WEB?"Transforma fala em texto. Na 1ª vez o modelo de IA (~80 MB) é baixado e fica guardado no navegador.":"Transforma fala em texto com IA (Whisper).",accept:"audio/*",verb:"Transcrever",api:"/api/transcrever",
-      fields:[sel("Idioma da fala",["Português (Brasil)","Inglês","Espanhol","Detectar automaticamente"]),seg("Formato",["Texto (TXT)","Legenda (SRT)"])],
-      form:um(v=>({idioma:{"Português (Brasil)":"pt","Inglês":"en","Espanhol":"es"}[v["Idioma da fala"]]||"auto",formato:v["Formato"].includes("SRT")?"srt":"txt"})),resultado:"texto"}
+      fields:[sel("Idioma da fala",["Português (Brasil)","Inglês","Espanhol","Detectar automaticamente"]),seg("Formato",["Texto (TXT)","Legenda (SRT)"]),
+        ...(WEB?[]:[{type:"check",label:NUVEM,val:false}])],
+      form:um(v=>({idioma:{"Português (Brasil)":"pt","Inglês":"en","Espanhol":"es"}[v["Idioma da fala"]]||"auto",formato:v["Formato"].includes("SRT")?"srt":"txt",
+        ...(!WEB&&v[NUVEM]?{permitir_nuvem:"1"}:{})})),resultado:"texto"}
   ]},
   video:{title:"Ferramentas de vídeo",desc:"Converta, comprima, extraia o áudio e baixe vídeos por link.",items:[
     {id:"vconv",name:"Converter vídeo",desc:"Troca o formato e a resolução.",accept:"video/*,.mkv,.avi,.flv,.wmv",verb:"Converter vídeo",api:"/api/video/converter",fields:[seg("Formato",["MP4","MKV","AVI","MOV","WEBM"]),sel("Resolução",["Original","1080p","720p","480p"])],

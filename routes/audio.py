@@ -531,6 +531,8 @@ def route_transcrever():
         idioma = request.form.get("idioma", "auto").strip()
         formato = request.form.get("formato", "txt").strip().lower()
         modelo_ia = request.form.get("modelo", "small").strip().lower()
+        # Consentimento explícito para usar a nuvem se a IA local falhar (padrão: não)
+        permitir_nuvem = request.form.get("permitir_nuvem") == "1"
 
         if formato not in ["txt", "srt", "json"]:
             formato = "txt"
@@ -540,7 +542,8 @@ def route_transcrever():
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 
-        ok, err, texto = transcrever_audio(caminho_in, caminho_out, idioma, formato, modelo_ia)
+        ok, err, texto = transcrever_audio(caminho_in, caminho_out, idioma, formato, modelo_ia,
+                                         permitir_nuvem=permitir_nuvem)
 
         if not ok:
             return jsonify({"erro": erro_seguro(err) or "Erro ao transcrever o áudio."}), 500

@@ -545,7 +545,8 @@ def transcrever_audio(
     caminho_saida: str,
     idioma: str = "auto",
     formato_saida: str = "txt",
-    modelo_ia: str = "small"
+    modelo_ia: str = "small",
+    permitir_nuvem: bool = False,
 ) -> tuple[bool, str, str]:
     """
     Realiza a transcrição de áudio com inteligência artificial neural de alta precisão (Whisper AI Small/Medium),
@@ -557,6 +558,9 @@ def transcrever_audio(
         idioma: "auto", "pt", "en", "es".
         formato_saida: "txt", "srt", "json".
         modelo_ia: "base", "small", "medium".
+        permitir_nuvem: só com consentimento explícito do usuário. Se o Whisper local
+            falhar, envia o áudio em trechos para o reconhecimento de fala do Google.
+            Desligado por padrão: o Prisma promete que nada sai da máquina.
 
     Returns:
         (sucesso: bool, mensagem_erro: str, texto_transcrito: str)
@@ -602,9 +606,14 @@ def transcrever_audio(
         # Step 2: Tentativa 1 — Transcrição Neural com OpenAI Whisper AI (Modelo de Alta Precisão)
         ok_w, texto_completo, srt_blocks, json_segments = _transcrever_com_whisper(wav_temp, idioma, modelo_ia)
 
-        # Step 2 Fallback: Se o Whisper falhar, usa transcrição paralela via SpeechRecognition
-        if not ok_w or not texto_completo:
-            log.info("[transcritor] Usando fallback paralelo de transcrição...")
+        # Whisper sem fala detectada (música/ruído) não é falha: não há por que ir à nuvem.
+        if not ok_w and not permitir_nuvem:
+            log.warning("[transcritor] Whisper indisponível; envio à nuvem não autorizado: %s", texto_completo)
+            return False, "A transcrição local não está disponível (o modelo Whisper não pôde ser carregado). Nenhum áudio foi enviado para a internet.", ""
+
+        # Fallback na nuvem (Google): SOMENTE com consentimento explícito (permitir_nuvem)
+        if not ok_w and permitir_nuvem:
+            log.warning("[transcritor] Whisper falhou; usuário autorizou o envio do áudio ao Google.")
             from concurrent.futures import ThreadPoolExecutor
 
             chunk_duration = 20
