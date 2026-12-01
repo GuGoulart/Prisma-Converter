@@ -151,6 +151,8 @@ def download_arquivo(nome_arquivo: str):
 @audio_bp.route("/api/duracao", methods=["POST"])
 def api_duracao():
     """Retorna duração do áudio enviado (para o Audio Cutter)."""
+    if not validar_csrf():
+        return jsonify({"erro": "Token de segurança inválido."}), 403
     try:
         arquivo = request.files.get("arquivo")
         caminho, nome, ext = _salvar_upload(arquivo, "dur_")

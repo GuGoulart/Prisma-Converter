@@ -90,6 +90,8 @@ def _resposta_sucesso(caminho_saida: str, nome_download: str, job_id: str = None
 @video_bp.route("/api/video/duracao", methods=["POST"])
 def api_video_duracao():
     """Retorna a duração do vídeo enviado."""
+    if not validar_csrf():
+        return jsonify({"erro": "Token de segurança inválido."}), 403
     caminho = None
     try:
         arquivo = request.files.get("arquivo")

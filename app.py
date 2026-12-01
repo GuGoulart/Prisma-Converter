@@ -158,7 +158,7 @@ def erro_interno_servidor(e):
 
 
 # ── Heartbeat: as páginas avisam que a janela do app continua aberta ─────────
-@app.route('/api/heartbeat', methods=['POST', 'GET'])
+@app.route('/api/heartbeat', methods=['POST'])
 def api_heartbeat():
     desktop.registrar_heartbeat()
     return jsonify({"status": "ok"})
