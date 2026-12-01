@@ -4,6 +4,7 @@ import shutil
 import logging
 from flask import Blueprint, request, send_file, jsonify
 
+from core.limites import limitar_concorrencia
 from core.security import rate_limit_required, validar_csrf
 from core.qr_tools import gerar_qrcode, ler_qrcode
 from core.image_tools import extrair_paleta
@@ -14,6 +15,7 @@ from core.utils import (
 
 log = logging.getLogger(__name__)
 tools_bp = Blueprint("tools", __name__)
+limitar_concorrencia(tools_bp)
 
 
 @tools_bp.route("/api/qr/gerar", methods=["POST"])

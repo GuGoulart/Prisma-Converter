@@ -5,6 +5,7 @@ import shutil
 import logging
 from flask import Blueprint, request, send_file, jsonify
 
+from core.limites import limitar_concorrencia
 from core.security import rate_limit_required, validar_csrf, verificar_zip_bomb
 from core.file_tools import (
     comprimir_arquivos, zip_com_senha, criptografar_arquivo,
@@ -18,6 +19,7 @@ from core.utils import (
 
 log = logging.getLogger(__name__)
 file_tools_bp = Blueprint("file_tools", __name__)
+limitar_concorrencia(file_tools_bp)
 
 
 @file_tools_bp.route("/api/file/comprimir", methods=["POST"])

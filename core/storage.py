@@ -11,6 +11,22 @@ import logging
 
 log = logging.getLogger(__name__)
 
+_ZEROS = b"\x00" * (1024 * 1024)
+
+
+def sobrescrever_com_zeros(caminho: str):
+    """Sobrescreve o arquivo com zeros em blocos de 1 MiB antes de apagar.
+    Atenção: em SSD (wear leveling), NTFS comprimido, snapshots/VSS ou pastas
+    sincronizadas na nuvem isso NÃO garante que os dados fiquem irrecuperáveis."""
+    restante = os.path.getsize(caminho)
+    with open(caminho, "r+b") as f:
+        while restante > 0:
+            n = min(restante, len(_ZEROS))
+            f.write(_ZEROS[:n])
+            restante -= n
+        f.flush()
+        os.fsync(f.fileno())
+
 
 class _LocalStorageBackend:
     def salvar(self, caminho_local: str, _nome: str = None) -> str:
@@ -25,11 +41,7 @@ class _LocalStorageBackend:
             if os.path.exists(caminho):
                 if modo_seguro:
                     try:
-                        sz = os.path.getsize(caminho)
-                        with open(caminho, "r+b") as f:
-                            f.write(b"\x00" * sz)
-                            f.flush()
-                            os.fsync(f.fileno())
+                        sobrescrever_com_zeros(caminho)
                     except Exception as ex:
                         log.warning("[storage:local] Falha ao sobrescrever bytes em %s: %s", caminho, ex)
                 os.remove(caminho)

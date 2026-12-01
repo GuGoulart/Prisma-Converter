@@ -20,6 +20,7 @@ import threading
 from flask import Blueprint, request, jsonify, send_file, session
 from werkzeug.utils import secure_filename
 
+from core.limites import limitar_concorrencia, limitar_upload
 from core.security import (
     validar_csrf, validar_extensao_audio, obter_extensao, rate_limit_required,
     midia_parece_segura, caminho_dentro_de
@@ -43,6 +44,8 @@ log = logging.getLogger(__name__)
 audio_bp = Blueprint("audio", __name__)
 
 MAX_ARQUIVO_MB = 200
+limitar_upload(audio_bp, MAX_ARQUIVO_MB, excecoes={"audio.api_juntar": MAX_ARQUIVO_MB * 5})
+limitar_concorrencia(audio_bp)
 MAX_ARQUIVO_BYTES = MAX_ARQUIVO_MB * 1024 * 1024
 
 

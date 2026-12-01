@@ -4,6 +4,8 @@ import shutil
 import threading
 import logging
 
+from core.storage import sobrescrever_com_zeros
+
 log = logging.getLogger(__name__)
 
 # Tempo de retenção dos arquivos temporários (15 minutos)
@@ -17,22 +19,14 @@ def _remover_item_seguro(caminho: str):
     """Zera os bytes de um arquivo ou pasta antes de deletar fisicamente do disco."""
     try:
         if os.path.isfile(caminho):
-            sz = os.path.getsize(caminho)
-            with open(caminho, "r+b") as f:
-                f.write(b"\x00" * sz)
-                f.flush()
-                os.fsync(f.fileno())
+            sobrescrever_com_zeros(caminho)
             os.remove(caminho)
         elif os.path.isdir(caminho):
             for root, _, files in os.walk(caminho, topdown=False):
                 for file_name in files:
                     fp = os.path.join(root, file_name)
                     try:
-                        sz = os.path.getsize(fp)
-                        with open(fp, "r+b") as f:
-                            f.write(b"\x00" * sz)
-                            f.flush()
-                            os.fsync(f.fileno())
+                        sobrescrever_com_zeros(fp)
                         os.remove(fp)
                     except Exception:
                         pass
