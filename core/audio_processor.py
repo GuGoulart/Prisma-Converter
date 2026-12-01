@@ -52,6 +52,7 @@ def _run_ffmpeg(args: list, timeout: int = 300) -> tuple[bool, str]:
 
 FORMATOS_SUPORTADOS = ["mp3", "wav", "aac", "ogg", "flac", "m4a", "opus"]
 BITRATES_SUPORTADOS = ["64k", "96k", "128k", "192k", "256k", "320k"]
+SAMPLE_RATES_SUPORTADOS = ["44100", "48000"]
 
 # Mapeamento de codec para cada formato de saída
 _CODEC_MAP = {
@@ -80,41 +81,34 @@ def converter_audio(
     caminho_entrada: str,
     caminho_saida: str,
     formato_saida: str,
-    bitrate: str = "192k"
+    bitrate: str = "192k",
+    canais: str = "2",
+    sample_rate: str = "44100",
 ) -> tuple[bool, str]:
     """
-    Converte áudio para o formato especificado com a taxa de bits desejada.
+    Converte áudio para o formato especificado.
 
     Args:
-        caminho_entrada: Caminho do arquivo de áudio de entrada.
-        caminho_saida: Caminho do arquivo de saída.
-        formato_saida: Formato destino (mp3, wav, aac, ogg, flac, m4a, opus).
-        bitrate: Taxa de bits (128k, 192k, 320k).
-
-    Returns:
-        (True, "") em sucesso, ou (False, mensagem_erro).
+        formato_saida: mp3, wav, aac, ogg, flac, m4a, opus.
+        bitrate: 64k–320k (ignorado em WAV/FLAC, que são lossless).
+        canais: "2"/"stereo" ou "1"/"mono".
+        sample_rate: "44100" ou "48000" (OPUS sempre usa 48000).
     """
     if formato_saida not in FORMATOS_SUPORTADOS:
         return False, f"Formato '{formato_saida}' não suportado. Use: {', '.join(FORMATOS_SUPORTADOS)}"
 
     if bitrate not in BITRATES_SUPORTADOS:
         bitrate = "192k"
+    n_canais = "1" if str(canais).lower() in ("1", "mono") else "2"
+    taxa = sample_rate if sample_rate in SAMPLE_RATES_SUPORTADOS else "44100"
+    if formato_saida == "opus":
+        taxa = "48000"  # libopus não aceita 44.1 kHz
 
-    codec = _CODEC_MAP[formato_saida]
-    args = ["-i", caminho_entrada]
-
-    # Codec e bitrate
-    args += ["-codec:a", codec]
-
-    # Formatos sem bitrate variável (WAV e FLAC são lossless)
+    args = ["-i", caminho_entrada, "-vn", "-codec:a", _CODEC_MAP[formato_saida],
+            "-ac", n_canais, "-ar", taxa]
     if formato_saida not in ("wav", "flac"):
-        if formato_saida == "opus":
-            args += ["-b:a", bitrate]
-        else:
-            args += ["-b:a", bitrate]
-
-    # Sem vídeo
-    args += ["-vn", caminho_saida]
+        args += ["-b:a", bitrate]
+    args.append(caminho_saida)
 
     return _run_ffmpeg(args)
 
@@ -127,47 +121,24 @@ def cortar_audio(
     caminho_entrada: str,
     caminho_saida: str,
     inicio: float,
-    fim: float
+    fim: float | None = None
 ) -> tuple[bool, str]:
     """
     Corta um trecho do áudio entre inicio e fim (em segundos).
-
-    Args:
-        caminho_entrada: Arquivo de entrada.
-        caminho_saida: Arquivo de saída.
-        inicio: Tempo inicial em segundos (ex: 10.5).
-        fim: Tempo final em segundos (ex: 90.0).
-
-    Returns:
-        (True, "") em sucesso, ou (False, mensagem_erro).
+    Se `fim` for None, corta do início informado até o final do arquivo.
     """
-    if inicio < 0:
-        inicio = 0.0
-    if fim <= inicio:
+    inicio = max(0.0, inicio or 0.0)
+    if fim is not None and fim <= inicio:
         return False, "O tempo final deve ser maior que o tempo inicial."
 
-    duracao = fim - inicio
-    args = [
-        "-i", caminho_entrada,
-        "-ss", str(inicio),
-        "-t", str(duracao),
-        "-acodec", "copy",
-        "-vn",
-        caminho_saida
-    ]
+    trecho = ["-ss", str(inicio)]
+    if fim is not None:
+        trecho += ["-t", str(fim - inicio)]
 
-    ok, err = _run_ffmpeg(args)
+    ok, err = _run_ffmpeg(["-i", caminho_entrada, *trecho, "-acodec", "copy", "-vn", caminho_saida])
     if not ok:
-        # Tenta com recodificação se copy falhar
-        args_recodifica = [
-            "-i", caminho_entrada,
-            "-ss", str(inicio),
-            "-t", str(duracao),
-            "-vn",
-            caminho_saida
-        ]
-        ok, err = _run_ffmpeg(args_recodifica)
-
+        # Recodifica se o copy direto falhar (ex.: container incompatível)
+        ok, err = _run_ffmpeg(["-i", caminho_entrada, *trecho, "-vn", caminho_saida])
     return ok, err
 
 

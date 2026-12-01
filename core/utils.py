@@ -3,6 +3,7 @@ utils.py — Utilitários compartilhados para rotas e manipuladores de arquivos.
 """
 
 import os
+import re
 import time
 import uuid
 import datetime
@@ -15,8 +16,10 @@ from core.tasks import job_store
 
 log = logging.getLogger(__name__)
 
-UPLOAD_FOLDER = "uploads"
-DOWNLOAD_FOLDER = "downloads"
+# Caminhos ABSOLUTOS: o send_file do Flask resolve caminhos relativos a partir da
+# pasta do programa (que no .exe é diferente da pasta de dados).
+UPLOAD_FOLDER = os.path.abspath("uploads")
+DOWNLOAD_FOLDER = os.path.abspath("downloads")
 
 
 def gerar_nome_unico(extensao: str) -> str:
@@ -45,6 +48,23 @@ def pasta_path(uid):
     return os.path.join(UPLOAD_FOLDER, uid)
 
 
+def nome_upload_seguro(nome_original: str, pasta: str) -> str:
+    """Nome seguro e único dentro de `pasta`. Nunca vazio (nomes só com acentos/símbolos
+    viram 'arquivo.ext') e nunca sobrescreve outro upload com o mesmo nome."""
+    from werkzeug.utils import secure_filename
+    nome_original = nome_original or ""
+    ext = nome_original.rsplit(".", 1)[-1].lower() if "." in nome_original else ""
+    nome = secure_filename(nome_original)
+    if not nome or nome.startswith("."):
+        nome = f"arquivo.{secure_filename(ext) or 'bin'}" if ext else "arquivo"
+    base, extensao = os.path.splitext(nome)
+    candidato, n = nome, 1
+    while os.path.exists(os.path.join(pasta, candidato)):
+        n += 1
+        candidato = f"{base}_{n}{extensao}"
+    return candidato
+
+
 def limpar_pasta_upload(pp):
     """Remove a pasta temporária de upload em uma thread separada em segundo plano."""
     def _remov():
@@ -52,12 +72,28 @@ def limpar_pasta_upload(pp):
     threading.Thread(target=_remov, daemon=True).start()
 
 
+# Caminhos absolutos (C:\..., /home/...) ou relativos às pastas de trabalho
+_RE_CAMINHO = re.compile(r"(?:[A-Za-z]:[\\/]|(?<![\w.])/|\b(?:uploads|downloads)[\\/])[^\s'\"<>|:]*")
+MAX_HISTORICO = 20
+
+
 def erro_seguro(e):
     """Sanitiza mensagens de erro internas para não expor paths ou detalhes do servidor."""
-    msg = str(e)
+    msg = str(e or "")
     if "Poppler" in msg or "tesseract" in msg or "ghostscript" in msg:
         return "Erro no processamento interno do servidor."
-    return msg[:120]
+    msg = _RE_CAMINHO.sub("[arquivo]", msg)
+    # stderr do FFmpeg costuma ser longo: mantém só a última linha útil
+    linhas = [l.strip() for l in msg.splitlines() if l.strip()]
+    if linhas:
+        msg = linhas[-1]
+    return msg[:200]
+
+
+def erro_json(msg, status=400):
+    """Erro no formato que o frontend entende: {"erro": "..."}."""
+    from flask import jsonify
+    return jsonify({"erro": msg}), status
 
 
 def formatar_tamanho(b):
@@ -69,6 +105,23 @@ def formatar_tamanho(b):
     if b < 1048576:
         return f"{b / 1024:.1f} KB"
     return f"{b / 1048576:.1f} MB"
+
+
+def adicionar_historico(item: dict):
+    """Insere item no histórico da sessão (cookie), limitado a MAX_HISTORICO itens.
+    Nunca guarda caminhos do disco na sessão — apenas o job_id."""
+    hist = session.get("historico")
+    if not isinstance(hist, list):
+        hist = []
+    hist.insert(0, item)
+    session["historico"] = hist[:MAX_HISTORICO]
+    session.modified = True
+
+
+def caminho_do_job(job_id: str):
+    """Resolve o arquivo de saída de um job pelo job_store (fonte de verdade no servidor)."""
+    job = job_store.get(job_id) if job_id else None
+    return job.get("caminho_saida") if job else None
 
 
 def registrar_saida_historico(saida_path, nome_download, origem_fmt, destino_fmt, tamanho_orig=None, pasta_uid=None):
@@ -91,9 +144,11 @@ def registrar_saida_historico(saida_path, nome_download, origem_fmt, destino_fmt
         "status": "Concluído",
         "erro": None,
         "caminho_saida": saida_path,
-        "nome_original": nome_download,
+        "nome_download": nome_download,
+        "origem": origem_fmt,
+        "destino": destino_fmt,
         "pasta_uid": pasta_uid,
-        "expira_em": expira_em,
+        "autodestruicao": politica,
     }
     job_store.salvar(job_id, job_data)
 
@@ -102,18 +157,14 @@ def registrar_saida_historico(saida_path, nome_download, origem_fmt, destino_fmt
         "nome": nome_download,
         "origem": origem_fmt,
         "destino": destino_fmt,
-        "data": datetime.datetime.now().strftime("%H:%M:%S"),
+        "hora": datetime.datetime.now().strftime("%H:%M"),
+        "download_url": f"/api/converter/download/{job_id}",
         "tamanho": formatar_tamanho(os.path.getsize(saida_path)) if os.path.exists(saida_path) else "N/A",
         "tamanho_orig": formatar_tamanho(tamanho_orig) if tamanho_orig else None,
-        "caminho_saida": saida_path,
         "expira_em": expira_em,
         "autodestruicao": politica,
         "apagado": False,
         "baixado": False,
-        "pasta_uid": pasta_uid,
     }
-    if "historico" not in session or not isinstance(session["historico"], list):
-        session["historico"] = []
-    session["historico"].insert(0, item)
-    session.modified = True
+    adicionar_historico(item)
     return job_id

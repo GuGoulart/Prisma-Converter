@@ -4,6 +4,9 @@ app.py — Ponto de entrada principal do Prisma Converter.
 Integra as ferramentas do Prisma Converter (documentos, PDF, imagens, QR Code)
 com as do Prisma Audio (áudio, vídeo, download por link).
 """
+# core.desktop precisa vir primeiro: prepara pastas, log, FFmpeg e o .exe
+from core import desktop
+
 import os
 import sys
 import secrets
@@ -11,67 +14,66 @@ import logging
 import threading
 import time
 
-from flask import Flask, render_template, jsonify
+from urllib.parse import urlparse
+
+from flask import Flask, render_template, jsonify, request, abort, session
 from dotenv import load_dotenv
+
+load_dotenv(os.path.join(desktop.DATA_DIR, ".env"))  # config do usuário instalado
+load_dotenv()                                        # .env do projeto (desenvolvimento)
 
 from core.security import gerar_csrf
 from core.cleanup import iniciar_limpeza
 from core.converter import CONVERSOES
+from core.tasks import job_store
 from routes import registrar_blueprints
 
-
-# ── Logging ───────────────────────────────────────────────────────────────────
-
-class HeartbeatLogFilter(logging.Filter):
-    def filter(self, record):
-        return "/api/heartbeat" not in record.getMessage()
-
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="[%(asctime)s] %(levelname)s in %(module)s: %(message)s"
-)
-logging.getLogger("werkzeug").addFilter(HeartbeatLogFilter())
 log = logging.getLogger(__name__)
-
-load_dotenv()
-
-# ── Auto-configuração de FFmpeg (static-ffmpeg zero-config) ───────────────────
-try:
-    import static_ffmpeg
-    static_ffmpeg.add_paths()
-    log.info("[ffmpeg] Auto-configuracao estatica do FFmpeg ativada.")
-except Exception as _e:
-    log.debug(f"[ffmpeg] static_ffmpeg nao disponivel: {_e}")
+DATA_DIR = desktop.DATA_DIR
 
 
 # ── Criar app Flask ───────────────────────────────────────────────────────────
-
-if getattr(sys, 'frozen', False):
-    bundle_dir = sys._MEIPASS
-    app = Flask(__name__,
-                template_folder=os.path.join(bundle_dir, 'templates'),
-                static_folder=os.path.join(bundle_dir, 'static'))
-else:
-    app = Flask(__name__)
+app = Flask(__name__,
+            template_folder=os.path.join(desktop.PASTA_RECURSOS, "templates"),
+            static_folder=os.path.join(desktop.PASTA_RECURSOS, "static"))
 
 app.config['TEMPLATES_AUTO_RELOAD'] = True
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 0
 
-# ── Chave secreta local ───────────────────────────────────────────────────────
-_sec_key = (os.environ.get("SECRET_KEY") or "").strip()
-if not _sec_key:
-    _sec_key = "prisma_converter_local_app_secret_key"
-app.secret_key = _sec_key
+# ── Chave secreta: aleatória por instalação, gerada na 1ª execução ───────────
+def _carregar_secret_key() -> str:
+    chave = (os.environ.get("SECRET_KEY") or "").strip()
+    if chave and chave != "SUBSTITUA_POR_UMA_CHAVE_REAL_AQUI":
+        return chave
+    arquivo = os.path.join(DATA_DIR, "secret.key")
+    try:
+        with open(arquivo, "r", encoding="utf-8") as f:
+            chave = f.read().strip()
+        if len(chave) >= 32:
+            return chave
+    except OSError:
+        pass
+    chave = secrets.token_hex(32)
+    with open(arquivo, "w", encoding="utf-8") as f:
+        f.write(chave)
+    log.info("[seguranca] Nova SECRET_KEY gerada em %s", arquivo)
+    return chave
+
+
+app.secret_key = _carregar_secret_key()
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    # Limite de upload por requisição (padrão 2 GB, ajustável via MAX_UPLOAD_MB)
+    MAX_CONTENT_LENGTH=int(os.environ.get("MAX_UPLOAD_MB", "2048")) * 1024 * 1024,
+)
 
 # ── Diretórios de trabalho ────────────────────────────────────────────────────
-UPLOAD_FOLDER = "uploads"
-DOWNLOAD_FOLDER = "downloads"
+from core.utils import UPLOAD_FOLDER, DOWNLOAD_FOLDER
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 os.makedirs(DOWNLOAD_FOLDER, exist_ok=True)
 
-# ── Modo App Local (Sem limites de upload / estritamente local) ───────────────
-MAX_MB = 0  # 0 = Sem limite em modo desktop local
+MAX_MB = app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024)
 
 
 # ── Verificar FFmpeg ──────────────────────────────────────────────────────────
@@ -107,7 +109,27 @@ def inject_globals():
         max_mb=MAX_MB,
         ffmpeg_ok=_ffmpeg_ok,
         todas_conversoes=CONVERSOES,
+        historico=session.get("historico") or [],
     )
+
+
+# ── Proteção contra outros sites / DNS rebinding ─────────────────────────────
+# O Prisma roda em 127.0.0.1: qualquer site aberto no navegador poderia tentar
+# mandar requisições para ele. Só aceitamos o próprio host e a própria origem.
+_HOSTS_PERMITIDOS = {"127.0.0.1", "localhost"} | {
+    h.strip().lower() for h in os.environ.get("PRISMA_ALLOWED_HOSTS", "").split(",") if h.strip()
+}
+
+
+@app.before_request
+def bloquear_origens_externas():
+    host = (request.host or "").rsplit(":", 1)[0].strip("[]").lower()
+    if host not in _HOSTS_PERMITIDOS:
+        abort(403)
+    if request.method not in ("GET", "HEAD", "OPTIONS"):
+        origem = request.headers.get("Origin")
+        if origem is not None and urlparse(origem).netloc.lower() != request.host.lower():
+            abort(403)
 
 
 # ── Security Headers ──────────────────────────────────────────────────────────
@@ -115,14 +137,14 @@ def inject_globals():
 def aplicar_headers_seguranca(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Referrer-Policy"] = "same-origin"
     return response
 
 
 # ── Error Handlers ────────────────────────────────────────────────────────────
 @app.errorhandler(413)
 def arquivo_grande(e):
-    return jsonify({"erro": f"Arquivo muito grande. Limite: {MAX_MB} MB."}), 413
+    return jsonify({"erro": f"Arquivo muito grande. Limite: {MAX_MB} MB por envio."}), 413
 
 
 @app.errorhandler(404)
@@ -135,23 +157,11 @@ def erro_interno_servidor(e):
     return render_template("500.html"), 500
 
 
-# ── Heartbeat (keepalive para desktop) ───────────────────────────────────────
-_ultimo_heartbeat = time.time()
-_inicio_servidor = time.time()
-
-
+# ── Heartbeat: as páginas avisam que a janela do app continua aberta ─────────
 @app.route('/api/heartbeat', methods=['POST', 'GET'])
 def api_heartbeat():
-    global _ultimo_heartbeat
-    _ultimo_heartbeat = time.time()
+    desktop.registrar_heartbeat()
     return jsonify({"status": "ok"})
-
-
-def _porta_em_uso(porta, host="127.0.0.1"):
-    import socket
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex((host, porta)) == 0
 
 
 def _abrir_janela_app(url):
@@ -187,20 +197,23 @@ def _abrir_janela_app(url):
 
 # ── Ponto de entrada (Modo App Local) ─────────────────────────────────────────
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    debug_mode = os.environ.get("FLASK_DEBUG") == "1"
+    debug_mode = os.environ.get("FLASK_DEBUG") == "1" and not desktop.CONGELADO
+    port, ja_rodando = desktop.escolher_porta(int(os.environ.get("PORT", 5000)))
     url = f"http://127.0.0.1:{port}"
 
-    # Se a porta ja estiver aberta por outra instancia do Prisma, apenas foca a janela
-    if _porta_em_uso(port):
+    # Se outra instância do Prisma já estiver rodando, só abre uma nova janela
+    if ja_rodando:
         log.info(f"Prisma ja em execucao na porta {port}. Abrindo janela...")
         _abrir_janela_app(url)
         sys.exit(0)
+
+    desktop.iniciar_desligamento_automatico(job_store.ativos)
+    log.info(f"Prisma iniciado em {url} (dados em {DATA_DIR})")
 
     if os.environ.get("NO_BROWSER") != "1":
         is_reloader = os.environ.get("WERKZEUG_RUN_MAIN") == "true"
         if (not debug_mode) or is_reloader:
             threading.Thread(target=_abrir_janela_app, args=(url,), daemon=True).start()
 
-    app.run(debug=debug_mode, host="127.0.0.1", port=port)
+    app.run(debug=debug_mode, host="127.0.0.1", port=port, threaded=True)
 

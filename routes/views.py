@@ -1,57 +1,63 @@
 import os
 import time
-from flask import Blueprint, render_template, redirect, url_for, send_file, jsonify
+from flask import Blueprint, render_template, redirect, send_file, jsonify, current_app
+
+from core.converter import CONVERSOES, obter_conversoes, MSG_SEM_MOTOR
 
 views_bp = Blueprint("views", __name__)
+
+VERSAO_FRONTEND = str(int(time.time()))  # evita cache velho do app.js/app.css após atualizar
+
+
+def config_frontend():
+    """Configuração que o frontend (static/app/app.js) recebe ao abrir."""
+    return {
+        "modo": "desktop",
+        # Só o que funciona NESTE computador (depende do Office/LibreOffice instalados)
+        "conversoes": {ext: obter_conversoes(ext) for ext in CONVERSOES},
+        "todas": CONVERSOES,
+        "motivoSemMotor": MSG_SEM_MOTOR,
+    }
 
 
 @views_bp.route("/health")
 @views_bp.route("/ping")
 def health_check():
-    """Endpoint leve para o Render verificar se o serviço está respondendo."""
     return jsonify({"status": "ok", "service": "prisma-converter", "timestamp": time.time()}), 200
-
-
-@views_bp.route('/favicon.ico')
-def favicon():
-    return "", 204
 
 
 @views_bp.route("/")
 def home():
-    return render_template("home.html")
+    return render_template("app.html", config=config_frontend(), versao=VERSAO_FRONTEND)
 
 
-@views_bp.route("/conversor")
-def conversor_page():
-    return render_template("index.html")
+# Endereços do frontend antigo → seção equivalente do app novo
+_ANTIGAS = {
+    "/conversor": "converter",
+    "/ferramentas-avancadas": "pdf",
+    "/ferramentas-pdf": "pdf",
+    "/modificar-arquivos": "pdf",
+    "/audio": "audio",
+    "/ferramentas-audio": "audio",
+    "/video": "video",
+    "/ferramentas-video": "video",
+    "/historico": "historico",
+}
+for _rota, _secao in _ANTIGAS.items():
+    views_bp.add_url_rule(_rota, f"antiga_{_secao}_{_rota.strip('/')}",
+                          (lambda s=_secao: redirect(f"/#{s}")))
 
 
-@views_bp.route("/ferramentas-pdf")
-def redirect_ferramentas():
-    return redirect(url_for("views.ferramentas_pdf_page"))
-
-
-@views_bp.route("/ferramentas-avancadas")
-def ferramentas_pdf_page():
-    return render_template("pdf_tools.html")
-
-
-@views_bp.route("/historico")
-def historico_page():
-    return render_template("historico.html")
-
-
-@views_bp.route("/modificar-arquivos")
-def modificar_arquivos_page():
-    return redirect(url_for("views.ferramentas_pdf_page") + "#modificar")
+@views_bp.route("/favicon.ico")
+def favicon():
+    return send_file(os.path.join(current_app.static_folder, "logo.ico"), mimetype="image/x-icon")
 
 
 @views_bp.route("/manifest.json")
 def serve_manifest():
-    return send_file("static/manifest.json", mimetype="application/manifest+json")
+    return send_file(os.path.join(current_app.static_folder, "manifest.json"), mimetype="application/manifest+json")
 
 
 @views_bp.route("/sw.js")
 def serve_sw():
-    return send_file("static/sw.js", mimetype="application/javascript")
+    return send_file(os.path.join(current_app.static_folder, "sw.js"), mimetype="application/javascript")

@@ -39,6 +39,9 @@ xhtml2pdf
 fonttools
 lxml
 
+# ── Integração com Microsoft Office (opcional; só é usada se o Office existir) ─
+pywin32>=306; sys_platform == "win32"
+
 # ── Processamento de Imagens ─────────────────────────────────────────────────
 pillow>=10.0.0
 opencv-python-headless>=4.8.0.76
@@ -58,14 +61,7 @@ qrcode[pil]>=7.4
 pyzbar>=0.1.9
 pyzipper>=0.3.6
 
-# ── Tarefas Assíncronas & Cache (Opcional Redis/Celery) ──────────────────────
-celery[redis]
-flask-limiter[redis]
-redis
-
-# ── Audio & Video (Prisma Audio) ──────────────────────────────────────────────
-pydub>=0.25.1
-ffmpeg-python>=0.2.0
+# ── Audio & Video (FFmpeg embutido) ──────────────────────────────────────────────
 static-ffmpeg>=2.5.0
 
 # ── Transcrição de Áudio (Speech-to-Text) ────────────────────────────────────

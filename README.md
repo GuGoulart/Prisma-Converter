@@ -64,13 +64,38 @@ Ao contrário de serviços online comuns, o Prisma opera de forma **100% local n
 ### 🎨 Design Moderno & Personalização
 * **Temas Customizáveis:** Modo Escuro e Modo Claro com **10 cores simétricas** em pares.
 * **Sidebar Unificada:** Acesso direto a todas as 6 seções (Início, Conversor, Ferramentas Avançadas, Áudio, Vídeo e Histórico).
-* **Internacionalização (i18n):** Suporte nativo completo a Português, Inglês e Espanhol.
 
 ---
 
-## ⚡ Início Rápido no Windows
+## 📥 Instalar no Windows (sem precisar de Python)
 
-### 1-Clique com Atalho na Área de Trabalho (Recomendado)
+Baixe um dos instaladores na [página de Releases](https://github.com/GuGoulart/Prisma-Converter/releases/latest):
+
+| Instalador | Tamanho | Quando escolher |
+|---|---|---|
+| [**Prisma-Setup-Leve.exe**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Leve.exe) | menor | Tem internet boa. Se quiser, o próprio instalador baixa o LibreOffice (~350 MB) do site oficial. |
+| [**Prisma-Setup-Completo.exe**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Completo.exe) | maior | Instalação offline: o LibreOffice já vem dentro. |
+
+O LibreOffice só é usado para converter **Word/Excel/PowerPoint → PDF/imagem**. Todas as outras ferramentas funcionam sem ele, e quem tem Microsoft Office pode pular essa parte. O FFmpeg já vem embutido nos dois instaladores.
+
+> Como o instalador ainda não tem assinatura digital, o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+
+O Prisma abre numa janela própria e se encerra sozinho alguns minutos depois que você fecha todas as janelas dele. Os arquivos temporários e o log ficam em `%LOCALAPPDATA%\Prisma`.
+
+### Gerar uma nova versão (desenvolvedor)
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+O GitHub Actions ([release-windows.yml](.github/workflows/release-windows.yml)) roda os testes, gera os dois instaladores e publica a release. Para gerar localmente: `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version 1.0.0`. Requer Python 3.12, `pip install -r requirements.txt pyinstaller` e Inno Setup 6.
+
+---
+
+## ⚡ Rodar a partir do código-fonte
+
+### 1-Clique com Atalho na Área de Trabalho
 
 1. Clone o repositório ou baixe os arquivos:
    ```bash
@@ -116,28 +141,17 @@ Prisma-Converter/
 │   ├── audio_processor.py      # Processamento, conversão e corte de áudio
 │   ├── video_processor.py      # Processamento e compressão de vídeo via FFmpeg
 │   ├── video_downloader.py     # Motor de download por link via yt-dlp
+│   ├── desktop.py              # Ambiente do app instalado (.exe): pastas, log, FFmpeg
 │   ├── security.py             # Validação CSRF, sanitização e criptografia
 │   ├── cleanup.py              # Expurgo automático de arquivos temporários
 │   └── utils.py                # Utilitários de sistema e arquivos
-├── routes/                     # Blueprints organizados por funcionalidade
-│   ├── views.py                # Páginas principais (Home, Conversor, Avançadas)
-│   ├── views_audio.py          # Páginas de Áudio e Vídeo
-│   ├── converter.py            # Endpoints da API de conversão
-│   ├── pdf.py                  # Endpoints da API de PDFs
-│   ├── audio.py                # Endpoints da API de Áudio
-│   ├── video.py                # Endpoints da API de Vídeo e Download
-│   ├── file_tools.py           # Compressão, Criptografia e Planilhas
-│   ├── tools.py                # QR Code e Paleta de Cores
-│   └── history.py              # Histórico local da sessão
-├── static/                     # CSS, JavaScript e assets visuais
-│   ├── css/                    # Estilos modulares (vars, layout, components)
-│   ├── audio/                  # Assets e scripts dedicados de áudio e vídeo
-│   ├── theme_customizer.js     # Customizador de temas e cores (10 pares)
-│   ├── i18n.js                 # Dicionário de traduções (PT / EN / ES)
-│   └── logo.ico                # Ícone do aplicativo desktop
-├── templates/                  # Telas HTML responsivas e modais
+├── routes/                     # API (Flask Blueprints) — a mesma que a versão web imita
+├── templates/app.html          # Frontend (página única) — usado pelo app E pela web
+├── static/app/                 # app.js + app.css do frontend
+├── web/                        # Versão web: motor em JavaScript + build do site estático
+├── packaging/windows/          # Instaladores Windows (PyInstaller + Inno Setup)
+├── tests/                      # Testes do app Windows
 └── scripts/                    # Scripts de automação desktop
-    ├── Iniciar_Prisma.vbs      # Inicializador silencioso (sem tela preta do cmd)
     └── criar_atalho.ps1        # Gerador do atalho na Área de Trabalho
 ```
 

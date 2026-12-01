@@ -13,14 +13,14 @@ Ferramentas:
 """
 import os
 import uuid
-import time
 import logging
 
 from flask import Blueprint, request, jsonify
 from werkzeug.utils import secure_filename
 
 from core.security import (
-    validar_csrf, validar_extensao_video, obter_extensao, rate_limit_required
+    validar_csrf, validar_extensao_video, obter_extensao, rate_limit_required,
+    midia_parece_segura
 )
 from core.video_processor import (
     converter_mp4_para_mp3, converter_mp4_para_gif, obter_duracao_video,
@@ -64,6 +64,9 @@ def _salvar_upload_video(arquivo_flask, prefixo: str = "vid_") -> tuple[str, str
     nome_salvo = f"{prefixo}{uuid.uuid4().hex}.{ext}"
     caminho = caminho_upload(nome_salvo)
     arquivo_flask.save(caminho)
+    if not midia_parece_segura(caminho):
+        os.remove(caminho)
+        raise ValueError("O arquivo enviado não parece ser um vídeo válido.")
     log.info(f"[upload_video] {nome_original} -> {caminho} ({formatar_tamanho(tam)})")
     return caminho, nome_original, ext
 
@@ -129,7 +132,8 @@ def api_mp4_para_mp3():
             bitrate = "192k"
 
         nome_base = os.path.splitext(nome_orig)[0]
-        nome_dl = f"{nome_base}.mp3"
+        formato = "wav" if request.form.get("formato", "mp3").strip().lower() == "wav" else "mp3"
+        nome_dl = f"{nome_base}.{formato}"
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 
@@ -141,7 +145,7 @@ def api_mp4_para_mp3():
             saida_path=caminho_out,
             nome_download=nome_disco,
             origem_fmt=ext_in,
-            destino_fmt="MP3",
+            destino_fmt=formato.upper(),
             tamanho_orig=sz_orig
         )
 
@@ -237,7 +241,11 @@ def api_converter_formato_video():
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 
-        ok, err = converter_formato_video(caminho_in, caminho_out, formato_saida)
+        try:
+            resolucao = int(request.form.get("resolucao") or 0) or None
+        except ValueError:
+            resolucao = None
+        ok, err = converter_formato_video(caminho_in, caminho_out, formato_saida, resolucao)
         if not ok:
             return jsonify({"erro": erro_seguro(err) or "Erro na conversão de formato."}), 500
 
@@ -284,7 +292,11 @@ def api_compressor_video():
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 
-        ok, err = compressor_video(caminho_in, caminho_out, nivel)
+        try:
+            qualidade = float(request.form["qualidade"]) if request.form.get("qualidade") else None
+        except ValueError:
+            qualidade = None
+        ok, err = compressor_video(caminho_in, caminho_out, nivel, qualidade)
         if not ok:
             return jsonify({"erro": erro_seguro(err) or "Erro na compressão de vídeo."}), 500
 

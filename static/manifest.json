@@ -1,14 +1,17 @@
 {
   "name": "Prisma Converter — Suíte de Arquivos",
   "short_name": "Prisma",
-  "description": "Conversão universal, manipulação avançada de PDF, segurança e ferramentas de mídia diretamente no seu celular ou computador.",
+  "description": "Converta, edite e proteja PDFs, planilhas, imagens, áudio e vídeo sem enviar nada para a internet.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
-  "categories": ["utilities", "productivity"],
+  "background_color": "#FEF1CF",
+  "theme_color": "#0032A8",
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "/static/icon-192.png",
@@ -41,21 +44,36 @@
       "short_name": "Conversor",
       "description": "Converta PDFs, DOCX, XLSX, imagens e mais",
       "url": "/conversor",
-      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Ferramentas Avançadas",
       "short_name": "Ferramentas",
       "description": "Mesclar, dividir, QR code e extração de paleta",
       "url": "/ferramentas-avancadas",
-      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     },
     {
       "name": "Modificar Arquivos",
       "short_name": "Modificar",
       "description": "Compressão, criptografia AES-256, hash e ZIP com senha",
       "url": "/modificar-arquivos",
-      "icons": [{ "src": "/static/icon-192.png", "sizes": "192x192" }]
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

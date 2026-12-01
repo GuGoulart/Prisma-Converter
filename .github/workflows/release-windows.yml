@@ -1,0 +1,90 @@
+# Gera e publica os instaladores Windows quando uma tag de versão é enviada:
+#   git tag v1.0.0 && git push origin v1.0.0
+#
+# Os arquivos ficam em https://github.com/GuGoulart/Prisma-Converter/releases
+# e a página da Vercel aponta para os links fixos ".../releases/latest/download/...".
+name: Release Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão (ex.: 1.0.0) — só gera os arquivos, sem publicar release"
+        required: true
+        default: "0.0.0-teste"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller pytest
+
+      - name: Instalar Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Versão
+        id: ver
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then v="${GITHUB_REF_NAME#v}"; else v="${{ inputs.version }}"; fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Gerar instaladores
+        run: powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version ${{ steps.ver.outputs.version }}
+
+      - name: Testes (com o FFmpeg que será embutido)
+        shell: bash
+        run: |
+          export PATH="$(pwd)/build/cache/ffmpeg:$PATH"
+          python -m pytest -q tests
+
+      - name: Testar o Prisma.exe empacotado
+        shell: pwsh
+        run: |
+          $env:NO_BROWSER = "1"; $env:PORT = "5099"; $env:PRISMA_DATA_DIR = "$env:RUNNER_TEMP\prisma"
+          $p = Start-Process dist\Prisma\Prisma.exe -PassThru
+          $ok = $false
+          foreach ($i in 1..60) {
+            Start-Sleep 2
+            try { if ((Invoke-RestMethod http://127.0.0.1:5099/health).status -eq "ok") { $ok = $true; break } } catch {}
+          }
+          Stop-Process $p -Force -ErrorAction SilentlyContinue
+          if (-not $ok) { Get-Content "$env:PRISMA_DATA_DIR\prisma.log" -ErrorAction SilentlyContinue; throw "Prisma.exe não respondeu" }
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem dist\installer\*.exe | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
+          } | Set-Content dist\installer\SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instaladores-windows
+          path: dist/installer/*
+          retention-days: 7
+
+      - name: Publicar release
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/installer/* \
+            --title "Prisma $GITHUB_REF_NAME" --generate-notes

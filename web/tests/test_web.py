@@ -1,0 +1,350 @@
+"""
+Testes de ponta a ponta da versão web (web/dist) num Chromium real (Playwright).
+
+    cd web && npm run build && python -m pytest -q tests
+
+Precisa de internet (o FFmpeg e o MuPDF vêm do jsDelivr) e do FFmpeg local só para
+gerar os arquivos de teste.
+"""
+import base64
+import functools
+import http.server
+import io
+import os
+import shutil
+import subprocess
+import tempfile
+import threading
+import zipfile
+
+import pytest
+
+playwright = pytest.importorskip("playwright.sync_api")
+
+DIST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist")
+PORTA = 8765
+BASE = f"http://127.0.0.1:{PORTA}"
+
+
+# ── Servidor estático + arquivos de teste ─────────────────────────────────────
+@pytest.fixture(scope="session")
+def servidor():
+    if not os.path.isfile(os.path.join(DIST, "engine", "api.js")):
+        pytest.skip("Rode 'npm run build' antes")
+
+    class Handler(http.server.SimpleHTTPRequestHandler):
+        extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript"}
+
+        def log_message(self, *a):
+            pass
+
+    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", PORTA), functools.partial(Handler, directory=DIST))
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    yield BASE
+    httpd.shutdown()
+
+
+@pytest.fixture(scope="session")
+def arquivos():
+    d = tempfile.mkdtemp(prefix="prisma_web_")
+    if shutil.which("ffmpeg"):
+        run = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *a], check=True)
+        run("-f", "lavfi", "-i", "sine=frequency=440:duration=3", os.path.join(d, "tom.wav"))
+        run("-f", "lavfi", "-i", "testsrc=duration=2:size=320x240:rate=10", "-f", "lavfi", "-i", "sine=duration=2",
+            "-shortest", "-pix_fmt", "yuv420p", os.path.join(d, "clip.mp4"))
+    import fitz
+    doc = fitz.open()
+    for i in range(3):
+        doc.new_page().insert_text((72, 72), f"Nome  Idade\nAna   30\nPagina {i + 1}")
+    doc.save(os.path.join(d, "doc.pdf"))
+    from PIL import Image
+    Image.new("RGB", (64, 48), (200, 30, 30)).save(os.path.join(d, "img.png"))
+    with open(os.path.join(d, "dados.csv"), "w", encoding="utf-8") as f:
+        f.write("nome;idade;cidade\nAna;30;São Paulo\nBia;25;Brasília\n")
+    yield d
+    shutil.rmtree(d, ignore_errors=True)
+
+
+@pytest.fixture(scope="session")
+def navegador():
+    with playwright.sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+@pytest.fixture
+def pagina(navegador, servidor):
+    ctx = navegador.new_context(accept_downloads=True)
+    pg = ctx.new_page()
+    erros = []
+    pg.on("pageerror", lambda e: erros.append(str(e)))
+    pg.on("request", lambda r: erros.append(f"POST escapou para o servidor: {r.url}") if r.method == "POST" else None)
+    pg.erros = erros
+    yield pg
+    ctx.close()
+
+
+# ── Helper: chama a API local do motor com arquivos reais ─────────────────────
+JS_CHAMAR = """
+async ([url, campos]) => {
+    const fd = new FormData();
+    for (const [k, v] of campos) {
+        if (v && v.b64) {
+            const bin = Uint8Array.from(atob(v.b64), c => c.charCodeAt(0));
+            fd.append(k, new File([bin], v.nome));
+        } else fd.append(k, v);
+    }
+    const r = await fetch(url, { method: "POST", body: fd });
+    const tipo = r.headers.get("Content-Type") || "";
+    if (tipo.includes("json")) {
+        const j = await r.json();
+        let tamanho = null;
+        if (j.url_download) tamanho = (await (await fetch(j.url_download)).blob()).size;
+        return { status: r.status, json: j, tamanho };
+    }
+    const b = await r.blob();
+    const bytes = new Uint8Array(await b.arrayBuffer());
+    let s = ""; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+    return { status: r.status, disp: r.headers.get("Content-Disposition"), b64: btoa(s), tamanho: b.size };
+}
+"""
+
+
+def arq(d, nome, enviar_como=None):
+    with open(os.path.join(d, nome), "rb") as f:
+        return {"b64": base64.b64encode(f.read()).decode(), "nome": enviar_como or nome}
+
+
+def chamar(pg, url, campos):
+    return pg.evaluate(JS_CHAMAR, [url, [[k, v] for k, v in campos]])
+
+
+def abrir(pg, caminho="/"):
+    pg.goto(BASE + caminho)
+    pg.wait_for_function("window.PrismaWeb !== undefined", timeout=30000)
+
+
+# ── Áudio e vídeo (ffmpeg.wasm) ───────────────────────────────────────────────
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg local necessário para gerar os arquivos")
+def test_audio(pagina, arquivos):
+    abrir(pagina, "/#audio")
+    for fmt in ["mp3", "wav", "ogg", "flac", "m4a", "opus", "aac"]:
+        r = chamar(pagina, "/api/converter", [("arquivo", arq(arquivos, "tom.wav")), ("formato", fmt), ("canais", "1"), ("sample_rate", "48000")])
+        assert r["status"] == 200 and r["json"]["ok"] and r["tamanho"] > 0, (fmt, r)
+        assert r["json"]["nome_download"] == f"tom.{fmt}"
+    casos = [("/api/cortar", [("inicio", "0:01"), ("fim", "")]), ("/api/cortar", [("inicio", "0"), ("fim", "0:02")]),
+             ("/api/volume", [("ajuste", "+6")]), ("/api/volume", [("ajuste", "normalizar")]),
+             ("/api/velocidade", [("fator", "1.5")]), ("/api/inverter", [])]
+    for url, extra in casos:
+        r = chamar(pagina, url, [("arquivo", arq(arquivos, "tom.wav")), *extra])
+        assert r["status"] == 200 and r["tamanho"] > 0, (url, extra, r)
+    r = chamar(pagina, "/api/juntar", [("arquivos", arq(arquivos, "tom.wav")), ("arquivos", arq(arquivos, "tom.wav", "b.wav")), ("formato", "mp3")])
+    assert r["status"] == 200 and r["tamanho"] > 0, r
+    r = chamar(pagina, "/api/duracao", [("arquivo", arq(arquivos, "tom.wav"))])
+    assert abs(r["json"]["duracao_s"] - 3) < 0.2, r
+    assert chamar(pagina, "/api/volume", [("arquivo", arq(arquivos, "tom.wav")), ("ajuste", "+99")])["status"] == 400
+    assert not pagina.erros, pagina.erros
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg local necessário para gerar os arquivos")
+def test_video(pagina, arquivos):
+    abrir(pagina, "/#video")
+    casos = [("/api/video/mp4-para-mp3", []), ("/api/video/mp4-para-gif", [("duracao", "1")]),
+             ("/api/video/converter", [("formato", "mkv")]), ("/api/video/converter", [("formato", "webm")]),
+             ("/api/video/compressor", [("nivel", "whatsapp")]), ("/api/video/remover-audio", []),
+             ("/api/video/capturar-foto", [("tempo", "1")])]
+    for url, extra in casos:
+        r = chamar(pagina, url, [("arquivo", arq(arquivos, "clip.mp4")), *extra])
+        assert r["status"] == 200 and r["tamanho"] > 0, (url, extra, r)
+    r = chamar(pagina, "/api/video/baixar-link", [("url", "https://youtube.com/watch?v=x")])
+    assert r["status"] == 400 and "Windows" in r["json"]["erro"]
+
+
+# ── PDF (MuPDF wasm) ──────────────────────────────────────────────────────────
+def _pdf(r):
+    import fitz
+    assert r["status"] == 200, r
+    return fitz.open(stream=base64.b64decode(r["b64"]), filetype="pdf")
+
+
+def _zip(r):
+    assert r["status"] == 200, r
+    return zipfile.ZipFile(io.BytesIO(base64.b64decode(r["b64"])))
+
+
+def test_pdf(pagina, arquivos):
+    abrir(pagina)
+    pdf = lambda nome="doc.pdf": ("arquivo", arq(arquivos, "doc.pdf", nome))
+    assert _pdf(chamar(pagina, "/api/pdf/mesclar", [("arquivos", arq(arquivos, "doc.pdf")), ("arquivos", arq(arquivos, "doc.pdf"))])).page_count == 6
+    assert len(_zip(chamar(pagina, "/api/pdf/dividir", [pdf(), ("modo", "individual")])).namelist()) == 3
+    assert len(_zip(chamar(pagina, "/api/pdf/dividir", [pdf(), ("modo", "custom"), ("parametro", "1-2, 3")])).namelist()) == 2
+    protegido = chamar(pagina, "/api/pdf/proteger", [pdf(), ("senha", "123")])
+    import fitz
+    doc = fitz.open(stream=base64.b64decode(protegido["b64"]), filetype="pdf")
+    assert doc.needs_pass and doc.authenticate("123")
+    # desproteger com o PDF protegido
+    r = pagina.evaluate("""async (b64) => {
+        const fd = new FormData();
+        fd.append("arquivo", new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "p.pdf"));
+        fd.append("senha", "123");
+        const r = await fetch("/api/pdf/desproteger", { method: "POST", body: fd });
+        const errada = new FormData(); errada.append("arquivo", fd.get("arquivo")); errada.append("senha", "x");
+        const r2 = await fetch("/api/pdf/desproteger", { method: "POST", body: errada });
+        return [r.status, r2.status, (await r2.json()).erro];
+    }""", protegido["b64"])
+    assert r[0] == 200 and r[1] == 400 and "incorreta" in r[2], r
+    assert _pdf(chamar(pagina, "/api/pdf/comprimir", [pdf(), ("nivel", "alta")])).page_count == 3
+    marcado = _pdf(chamar(pagina, "/api/pdf/marca-dagua", [pdf(), ("texto", "CONFIDENCIAL ção")]))
+    assert "CONFIDENCIAL" in marcado[0].get_text()
+    manip = _pdf(chamar(pagina, "/api/pdf/manipular-paginas", [pdf(), ("remover", "2"), ("rotacionar", "1:90")]))
+    assert manip.page_count == 2 and manip[0].rotation == 90
+    assert chamar(pagina, "/api/pdf/extrair-imagens", [pdf()])["status"] == 400  # PDF de teste não tem imagens
+    assert not pagina.erros, pagina.erros
+
+
+# ── Arquivos, QR, paleta, hash, criptografia ─────────────────────────────────
+def test_utilitarios(pagina, arquivos):
+    abrir(pagina)
+    img = lambda: ("arquivo", arq(arquivos, "img.png"))
+    assert "img.png" in _zip(chamar(pagina, "/api/file/comprimir", [("arquivos", arq(arquivos, "img.png")), ("formato", "zip")])).namelist()
+    r = chamar(pagina, "/api/file/comprimir", [("arquivos", arq(arquivos, "img.png")), ("formato", "tar.gz")])
+    import tarfile
+    assert tarfile.open(fileobj=io.BytesIO(base64.b64decode(r["b64"])), mode="r:gz").getnames() == ["img.png"]
+    zs = _zip(chamar(pagina, "/api/file/zip-senha", [("arquivos", arq(arquivos, "img.png")), ("senha", "abc")]))
+    assert zs.infolist()[0].flag_bits & 0x1  # criptografado
+    r = chamar(pagina, "/api/file/renomear-lote", [("arquivos", arq(arquivos, "img.png")), ("arquivos", arq(arquivos, "img.png")), ("padrao", "foto_{n}")])
+    assert _zip(r).namelist() == ["foto_001.png", "foto_002.png"]
+    h = chamar(pagina, "/api/file/hash", [img()])["json"]
+    import hashlib
+    with open(os.path.join(arquivos, "img.png"), "rb") as f:
+        dados = f.read()
+    assert h["md5"] == hashlib.md5(dados).hexdigest() and h["sha256"] == hashlib.sha256(dados).hexdigest()
+    qr = chamar(pagina, "/api/qr/gerar", [("texto", "https://prisma.exemplo")])
+    lido = pagina.evaluate("""async (b64) => {
+        const fd = new FormData(); fd.append("arquivo", new File([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], "qr.png"));
+        return (await (await fetch("/api/qr/ler", { method: "POST", body: fd })).json());
+    }""", qr["b64"])
+    assert lido["codigos"][0]["dados"] == "https://prisma.exemplo", lido
+    paleta = chamar(pagina, "/api/img/paleta", [img(), ("n_cores", "3")])["json"]["paleta"]
+    assert paleta[0]["hex"] == "#c81e1e", paleta
+    r = chamar(pagina, "/api/data/mesclar-planilhas", [("arquivos", arq(arquivos, "dados.csv")), ("arquivos", arq(arquivos, "dados.csv")), ("formato", "csv")])
+    linhas = base64.b64decode(r["b64"]).decode("utf-8-sig").strip().splitlines()
+    assert linhas[0] == "nome,idade,cidade" and len(linhas) == 5, linhas
+
+
+def test_criptografia_compativel_com_app_windows(pagina, arquivos):
+    """Um .enc criado na web abre no app Windows (core/file_tools.py) e vice-versa."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(DIST)))
+    from core.file_tools import descriptografar_arquivo, criptografar_arquivo
+    abrir(pagina)
+    r = chamar(pagina, "/api/file/criptografar", [("arquivo", arq(arquivos, "dados.csv")), ("senha", "Senh@123")])
+    enc = os.path.join(arquivos, "web.enc")
+    with open(enc, "wb") as f:
+        f.write(base64.b64decode(r["b64"]))
+    saida = os.path.join(arquivos, "volta.csv")
+    descriptografar_arquivo(enc, saida, "Senh@123")
+    assert open(saida, encoding="utf-8").read().startswith("nome;idade")
+    criptografar_arquivo(os.path.join(arquivos, "dados.csv"), os.path.join(arquivos, "py.enc"), "Senh@123")
+    r = chamar(pagina, "/api/file/descriptografar", [("arquivo", arq(arquivos, "py.enc")), ("senha", "Senh@123")])
+    assert base64.b64decode(r["b64"]).decode().startswith("nome;idade")
+
+
+# ── Interface do app (o mesmo frontend do app Windows), como um usuário ─────
+def _baixar_resultado(pagina):
+    with pagina.expect_download(timeout=60000) as dl:
+        pagina.click(".done [data-dl]")
+    return dl.value
+
+
+def test_conversor_interface(pagina, arquivos):
+    abrir(pagina, "/#converter")
+    pagina.set_input_files("#convDrop input", os.path.join(arquivos, "dados.csv"))
+    alvos = pagina.eval_on_selector_all("[data-target]", "els => els.map(e => e.dataset.target)")
+    assert alvos == ["xlsx", "pdf", "png", "jpg", "docx", "pptx", "json", "webp"]
+    for destino, nome in [("xlsx", "dados.xlsx"), ("pdf", "dados.pdf"), ("png", "dados_PNGs.zip"), ("pptx", "dados.pptx")]:
+        pagina.click(f'[data-target="{destino}"]')
+        if destino == "pdf":
+            pagina.click('[data-orient] button:has-text("Paisagem")')
+        pagina.click("#convGo")
+        pagina.wait_for_selector(".done", timeout=60000)
+        assert _baixar_resultado(pagina).suggested_filename == nome
+    # PDF → texto
+    pagina.set_input_files("#convDrop input", os.path.join(arquivos, "doc.pdf"))
+    pagina.click('[data-target="txt"]'); pagina.click("#convGo")
+    pagina.wait_for_selector(".done", timeout=60000)
+    assert _baixar_resultado(pagina).suggested_filename == "doc.txt"
+    # DOCX: explica que precisa do app Windows
+    with open(os.path.join(arquivos, "x.docx"), "wb") as f:
+        f.write(b"PK")
+    pagina.set_input_files("#convDrop input", os.path.join(arquivos, "x.docx"))
+    assert "Windows" in pagina.inner_text(".err")
+    assert not pagina.erros, pagina.erros
+
+
+def test_ferramenta_pdf_e_historico(pagina, arquivos):
+    abrir(pagina, "/#pdf")
+    pagina.click('[data-tool="marca"]')
+    pagina.set_input_files("#toolDrop input", os.path.join(arquivos, "doc.pdf"))
+    pagina.fill('input[data-f="Texto"]', "RASCUNHO")
+    pagina.click("#toolGo")
+    pagina.wait_for_selector(".done", timeout=60000)
+    assert _baixar_resultado(pagina).suggested_filename == "Prisma_Marcado.pdf"
+    # Erro do motor aparece na tela (senha vazia não chega a ir; PDF inválido sim)
+    pagina.click('[data-tool="comprimir"]')
+    pagina.set_input_files("#toolDrop input", os.path.join(arquivos, "img.png"))
+    pagina.click("#toolGo")
+    assert "PDF válido" in pagina.wait_for_selector(".err").inner_text()
+    # Histórico tem o arquivo gerado e baixa de novo
+    pagina.click('a[href="#historico"]')
+    pagina.wait_for_selector('main h1:has-text("Histórico")')
+    assert "Prisma_Marcado.pdf" in pagina.inner_text("main")
+    assert _baixar_resultado_hist(pagina) == "Prisma_Marcado.pdf"
+    assert not pagina.erros, pagina.erros
+
+
+def _baixar_resultado_hist(pagina):
+    with pagina.expect_download(timeout=30000) as dl:
+        pagina.click("table [data-dl]")
+    return dl.value.suggested_filename
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg local necessário para gerar os arquivos")
+def test_ferramenta_audio_interface(pagina, arquivos):
+    abrir(pagina, "/#audio")
+    pagina.set_input_files("#toolDrop input", os.path.join(arquivos, "tom.wav"))
+    pagina.click('[data-seg="Formato"] button:has-text("OGG")')
+    pagina.click("#toolGo")
+    pagina.wait_for_selector(".done", timeout=90000)
+    assert _baixar_resultado(pagina).suggested_filename == "tom.ogg"
+    assert not pagina.erros, pagina.erros
+
+
+def test_paginas_abrem_sem_erros(pagina):
+    for secao in ["inicio", "converter", "pdf", "arquivos", "imagem", "audio", "video", "historico"]:
+        pagina.goto(f"{BASE}/#{secao}")
+        pagina.wait_for_function("window.PrismaWeb !== undefined", timeout=30000)
+        assert pagina.locator("main h1").count() >= 1, secao
+    assert not pagina.erros, pagina.erros
+    pagina.goto(BASE + "/")
+    links = pagina.eval_on_selector_all("#lp-dl a[href$='.exe']", "els => els.map(e => e.href)")
+    assert links == ["https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Leve.exe",
+                     "https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Completo.exe"]
+    pagina.goto(BASE + "/#video")
+    pagina.click('[data-tool="link"]')
+    assert "Windows" in pagina.inner_text(".aviso")
+
+
+@pytest.mark.skipif(os.name != "nt", reason="usa a voz sintetizada do Windows para gerar a fala de teste")
+def test_transcricao_whisper(pagina, arquivos):
+    """Whisper (modelo tiny, ~40 MB da Hugging Face) transcreve uma fala sintetizada."""
+    wav = os.path.join(arquivos, "fala.wav")
+    script = (f"Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; "
+              f"$s.SetOutputToWaveFile('{wav}'); $s.Speak('Hello, this is a test of the Prisma transcription tool.'); $s.Dispose()")
+    subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True)
+    abrir(pagina, "/#audio")
+    r = chamar(pagina, "/api/transcrever", [("arquivo", arq(arquivos, "fala.wav")), ("modelo", "tiny"), ("idioma", "en"), ("formato", "srt")])
+    assert r["status"] == 200, r
+    assert "transcription" in r["json"]["texto"].lower(), r["json"]["texto"]
+    assert r["json"]["nome_download"] == "transcricao_fala.srt"
