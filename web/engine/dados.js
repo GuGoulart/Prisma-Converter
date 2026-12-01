@@ -354,30 +354,77 @@ export async function zipComSenha(arquivos, senha) {
     return { dados: await zipar(arquivos.map((a) => ({ nome: a.name, dados: a })), { senha }), nome: "Prisma_Protegido.zip" };
 }
 
-// Mesmo formato do core/file_tools.py: [salt 16][IV 16][AES-256-CBC/PKCS7], chave PBKDF2-SHA256 480000x
-async function chaveAes(senha, salt) {
+// Mesmo formato do core/file_tools.py (o arquivo cifrado num lado abre no outro).
+// v2 (atual): "PRSM" | 0x02 | iterações uint32 BE | salt 16 | prefixo do nonce 7  (cabeçalho = 32 bytes)
+//   blocos de 1 MiB: AES-256-GCM(nonce = prefixo || índice uint32 BE || 1 se último, aad = cabeçalho)
+// v1 (antigo, só leitura): salt 16 | IV 16 | AES-256-CBC/PKCS7, PBKDF2-SHA256 480000x
+const ENC_MAGIC = [0x50, 0x52, 0x53, 0x4d], ENC_ITER = 600000, ENC_BLOCO = 1024 * 1024, ENC_CAB = 32;
+const MSG_ENC_INVALIDO = "Senha incorreta ou arquivo adulterado/corrompido.";
+
+async function chaveAes(senha, salt, algoritmo, iteracoes) {
     const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveKey"]);
-    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 480000 },
-        material, { name: "AES-CBC", length: 256 }, false, ["encrypt", "decrypt"]);
+    return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: iteracoes },
+        material, { name: algoritmo, length: 256 }, false, ["encrypt", "decrypt"]);
+}
+function nonceGcm(prefixo, indice, ultimo) {
+    const n = new Uint8Array(12);
+    n.set(prefixo, 0);
+    new DataView(n.buffer).setUint32(7, indice, false);
+    n[11] = ultimo ? 1 : 0;
+    return n;
 }
 
 export async function criptografar(arquivo, senha) {
     if (!senha || !senha.trim()) throw new ErroUsuario("A senha é obrigatória");
-    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(16));
-    const cifrado = await crypto.subtle.encrypt({ name: "AES-CBC", iv }, await chaveAes(senha, salt), await bytesDe(arquivo));
-    return { dados: new Blob([salt, iv, cifrado]), nome: `Prisma_${arquivo.name}.enc` };
+    const salt = crypto.getRandomValues(new Uint8Array(16)), prefixo = crypto.getRandomValues(new Uint8Array(7));
+    const cab = new Uint8Array(ENC_CAB);
+    cab.set(ENC_MAGIC, 0); cab[4] = 2; new DataView(cab.buffer).setUint32(5, ENC_ITER, false);
+    cab.set(salt, 9); cab.set(prefixo, 25);
+    const chave = await chaveAes(senha, salt, "AES-GCM", ENC_ITER);
+    const partes = [cab], total = arquivo.size, nBlocos = Math.max(1, Math.ceil(total / ENC_BLOCO));
+    for (let i = 0; i < nBlocos; i++) {
+        const texto = new Uint8Array(await arquivo.slice(i * ENC_BLOCO, (i + 1) * ENC_BLOCO).arrayBuffer());
+        partes.push(new Uint8Array(await crypto.subtle.encrypt(
+            { name: "AES-GCM", iv: nonceGcm(prefixo, i, i === nBlocos - 1), additionalData: cab }, chave, texto)));
+    }
+    return { dados: new Blob(partes), nome: `Prisma_${arquivo.name}.enc` };
+}
+
+async function descriptografarV2(arquivo, senha) {
+    const cab = new Uint8Array(await arquivo.slice(0, ENC_CAB).arrayBuffer());
+    const iter = new DataView(cab.buffer).getUint32(5, false);
+    if (cab[4] !== 2 || iter < 100000 || iter > 10000000) throw new ErroUsuario("Arquivo criptografado inválido ou de uma versão desconhecida.");
+    const chave = await chaveAes(senha, cab.slice(9, 25), "AES-GCM", iter);
+    const prefixo = cab.slice(25, 32), tam = ENC_BLOCO + 16, corpo = arquivo.size - ENC_CAB;
+    const nBlocos = Math.max(1, Math.ceil(corpo / tam)), partes = [];
+    if (corpo < 16) throw new ErroUsuario(MSG_ENC_INVALIDO);
+    for (let i = 0; i < nBlocos; i++) {
+        const ini = ENC_CAB + i * tam;
+        const bloco = new Uint8Array(await arquivo.slice(ini, ini + tam).arrayBuffer());
+        try {
+            partes.push(new Uint8Array(await crypto.subtle.decrypt(
+                { name: "AES-GCM", iv: nonceGcm(prefixo, i, i === nBlocos - 1), additionalData: cab }, chave, bloco)));
+        } catch { throw new ErroUsuario(MSG_ENC_INVALIDO); }
+    }
+    return new Blob(partes);
+}
+
+async function descriptografarV1(arquivo, senha) {
+    const bytes = await bytesDe(arquivo);
+    try {
+        return new Blob([await crypto.subtle.decrypt({ name: "AES-CBC", iv: bytes.slice(16, 32) },
+            await chaveAes(senha, bytes.slice(0, 16), "AES-CBC", 480000), bytes.slice(32))]);
+    } catch { throw new ErroUsuario("Senha incorreta ou arquivo corrompido."); }
 }
 
 export async function descriptografar(arquivo, senha) {
     if (!senha || !senha.trim()) throw new ErroUsuario("A senha é obrigatória");
-    const bytes = await bytesDe(arquivo);
-    if (bytes.length < 48) throw new ErroUsuario("Arquivo criptografado inválido ou corrompido.");
-    let dados;
-    try {
-        dados = await crypto.subtle.decrypt({ name: "AES-CBC", iv: bytes.slice(16, 32) }, await chaveAes(senha, bytes.slice(0, 16)), bytes.slice(32));
-    } catch { throw new ErroUsuario("Senha incorreta ou arquivo corrompido."); }
+    if (arquivo.size < 48) throw new ErroUsuario("Arquivo criptografado inválido ou corrompido.");
+    const ini = new Uint8Array(await arquivo.slice(0, 4).arrayBuffer());
+    const v2 = ENC_MAGIC.every((b, i) => ini[i] === b);
+    const dados = v2 ? await descriptografarV2(arquivo, senha) : await descriptografarV1(arquivo, senha);
     const n = arquivo.name;
-    return { dados: new Blob([dados]), nome: n.endsWith(".enc") ? n.slice(0, -4) : `descriptografado_${n}` };
+    return { dados, nome: n.endsWith(".enc") ? n.slice(0, -4) : `descriptografado_${n}` };
 }
 
 export async function calcularHashes(arquivo) {

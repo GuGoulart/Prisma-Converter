@@ -82,119 +82,134 @@ def zip_com_senha(caminhos: list, saida: str, senha: str):
     log.info(f"ZIP com senha OK: {len(caminhos)} arquivo(s)")
 
 
-# ─── Criptografia AES-256-CBC ────────────────────────────────
+# ─── Criptografia de arquivos (.enc) ─────────────────────────
+#
+# Formato v2 (atual) — AES-256-GCM autenticado, em blocos, lido/escrito em streaming:
+#
+#   "PRSM" (4) | versão 0x02 (1) | iterações PBKDF2 uint32 BE (4) | salt (16) | prefixo do nonce (7)
+#   blocos: AES-256-GCM(chave, nonce = prefixo || índice uint32 BE || 1 se último senão 0,
+#                       aad = cabeçalho de 32 bytes)  ->  cifrado || tag (16)
+#
+# A tag de cada bloco detecta qualquer alteração (senha errada também falha na hora).
+# O byte "último bloco" no nonce impede truncar o arquivo; a AAD amarra o cabeçalho.
+# A mesma lógica existe em web/engine/dados.js: arquivos cifrados num lado abrem no outro.
+#
+# Formato v1 (antigo, só leitura): salt (16) | IV (16) | AES-256-CBC/PKCS7, PBKDF2 480000x.
 
-def criptografar_arquivo(entrada: str, saida: str, senha: str):
-    """
-    Criptografa um arquivo com AES-256-CBC.
-    O formato do arquivo .enc:
-        [16 bytes salt][16 bytes IV][dados criptografados]
+ENC_MAGIC = b"PRSM"
+ENC_VERSAO = 2
+ENC_ITERACOES = 600_000            # OWASP 2023 para PBKDF2-HMAC-SHA256
+ENC_BLOCO = 1024 * 1024            # 1 MiB de texto por bloco
+ENC_CABECALHO = 32
+_ENC_ITER_MIN, _ENC_ITER_MAX = 100_000, 10_000_000   # evita DoS com cabeçalho forjado
+MSG_ENC_INVALIDO = "Senha incorreta ou arquivo adulterado/corrompido."
 
-    Args:
-        entrada: Caminho do arquivo original.
-        saida: Caminho do arquivo .enc de saída.
-        senha: Senha para criptografia.
-    """
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-    from cryptography.hazmat.primitives import padding
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+def _derivar_chave(senha: str, salt: bytes, iteracoes: int) -> bytes:
     from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt,
+                      iterations=iteracoes).derive(senha.encode("utf-8"))
 
-    if not os.path.exists(entrada):
-        raise FileNotFoundError(f"Arquivo não encontrado: {entrada}")
+
+def _nonce(prefixo: bytes, indice: int, ultimo: bool) -> bytes:
+    return prefixo + indice.to_bytes(4, "big") + (b"\x01" if ultimo else b"\x00")
+
+
+def _validar_senha(senha):
     if not senha or not senha.strip():
         raise ValueError("A senha não pode ser vazia.")
 
-    # Gerar salt e derivar chave
-    salt = os.urandom(16)
-    kdf = PBKDF2HMAC(
-        algorithm=hashes.SHA256(),
-        length=32,
-        salt=salt,
-        iterations=480000,
-    )
-    chave = kdf.derive(senha.encode("utf-8"))
 
-    # IV aleatório
-    iv = os.urandom(16)
+def criptografar_arquivo(entrada: str, saida: str, senha: str):
+    """Criptografa `entrada` em `saida` no formato v2 (AES-256-GCM autenticado), em streaming."""
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-    # Ler e paddar dados
-    with open(entrada, "rb") as f:
-        dados = f.read()
+    if not os.path.exists(entrada):
+        raise FileNotFoundError(f"Arquivo não encontrado: {entrada}")
+    _validar_senha(senha)
 
-    padder = padding.PKCS7(128).padder()
-    dados_padded = padder.update(dados) + padder.finalize()
+    salt, prefixo = os.urandom(16), os.urandom(7)
+    cab = ENC_MAGIC + bytes([ENC_VERSAO]) + ENC_ITERACOES.to_bytes(4, "big") + salt + prefixo
+    aes = AESGCM(_derivar_chave(senha, salt, ENC_ITERACOES))
 
-    # Criptografar
-    cipher = Cipher(algorithms.AES(chave), modes.CBC(iv))
-    encryptor = cipher.encryptor()
-    dados_cripto = encryptor.update(dados_padded) + encryptor.finalize()
+    with open(entrada, "rb") as fin, open(saida, "wb") as fout:
+        fout.write(cab)
+        indice, atual = 0, fin.read(ENC_BLOCO)
+        while True:
+            proximo = fin.read(ENC_BLOCO) if len(atual) == ENC_BLOCO else b""
+            ultimo = not proximo
+            fout.write(aes.encrypt(_nonce(prefixo, indice, ultimo), atual, cab))
+            if ultimo:
+                break
+            indice, atual = indice + 1, proximo
+    log.info(f"Criptografia OK (v2): {os.path.basename(entrada)}")
 
-    # Salvar: salt + IV + dados criptografados
-    with open(saida, "wb") as f:
-        f.write(salt)
-        f.write(iv)
-        f.write(dados_cripto)
 
-    log.info(f"Criptografia OK: {os.path.basename(entrada)}")
+def _descriptografar_v2(fin, fout, senha: str):
+    from cryptography.exceptions import InvalidTag
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+    cab = fin.read(ENC_CABECALHO)
+    if len(cab) < ENC_CABECALHO or cab[4] != ENC_VERSAO:
+        raise ValueError("Arquivo criptografado inválido ou de uma versão desconhecida.")
+    iteracoes = int.from_bytes(cab[5:9], "big")
+    if not _ENC_ITER_MIN <= iteracoes <= _ENC_ITER_MAX:
+        raise ValueError("Arquivo criptografado inválido ou corrompido.")
+    aes = AESGCM(_derivar_chave(senha, cab[9:25], iteracoes))
+    prefixo, tam = cab[25:32], ENC_BLOCO + 16
+    indice, atual = 0, fin.read(tam)
+    if len(atual) < 16:
+        raise ValueError(MSG_ENC_INVALIDO)
+    while True:
+        proximo = fin.read(tam) if len(atual) == tam else b""
+        ultimo = not proximo
+        try:
+            fout.write(aes.decrypt(_nonce(prefixo, indice, ultimo), atual, cab))
+        except InvalidTag:
+            raise ValueError(MSG_ENC_INVALIDO) from None
+        if ultimo:
+            return
+        indice, atual = indice + 1, proximo
+
+
+def _descriptografar_v1(fin, fout, senha: str):
+    """Formato antigo (CBC sem autenticação). Mantido só para abrir arquivos já existentes."""
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+
+    salt, iv = fin.read(16), fin.read(16)
+    if len(iv) < 16:
+        raise ValueError("Arquivo criptografado inválido ou corrompido.")
+    dec = Cipher(algorithms.AES(_derivar_chave(senha, salt, 480000)), modes.CBC(iv)).decryptor()
+    unpad = padding.PKCS7(128).unpadder()
+    try:
+        while bloco := fin.read(ENC_BLOCO):
+            fout.write(unpad.update(dec.update(bloco)))
+        fout.write(unpad.update(dec.finalize()) + unpad.finalize())
+    except ValueError:
+        raise ValueError("Senha incorreta ou arquivo corrompido.") from None
 
 
 def descriptografar_arquivo(entrada: str, saida: str, senha: str):
-    """
-    Descriptografa um arquivo .enc criado por criptografar_arquivo().
-
-    Args:
-        entrada: Caminho do arquivo .enc.
-        saida: Caminho do arquivo descriptografado.
-        senha: Senha usada na criptografia.
-    """
-    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-    from cryptography.hazmat.primitives import padding
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-    from cryptography.hazmat.primitives import hashes
-
+    """Descriptografa um .enc (v2 ou o antigo v1). Só grava `saida` se tudo for autêntico."""
     if not os.path.exists(entrada):
         raise FileNotFoundError(f"Arquivo não encontrado: {entrada}")
-    if not senha or not senha.strip():
-        raise ValueError("A senha não pode ser vazia.")
-
-    with open(entrada, "rb") as f:
-        conteudo = f.read()
-
-    if len(conteudo) < 48:  # 16 salt + 16 IV + pelo menos 16 dados
+    _validar_senha(senha)
+    if os.path.getsize(entrada) < 48:
         raise ValueError("Arquivo criptografado inválido ou corrompido.")
 
-    salt = conteudo[:16]
-    iv = conteudo[16:32]
-    dados_cripto = conteudo[32:]
-
-    # Derivar chave com o mesmo salt
-    kdf = PBKDF2HMAC(
-        algorithm=hashes.SHA256(),
-        length=32,
-        salt=salt,
-        iterations=480000,
-    )
-    chave = kdf.derive(senha.encode("utf-8"))
-
-    # Descriptografar
-    cipher = Cipher(algorithms.AES(chave), modes.CBC(iv))
-    decryptor = cipher.decryptor()
-
+    temp = saida + ".parcial"
     try:
-        dados_padded = decryptor.update(dados_cripto) + decryptor.finalize()
-        unpadder = padding.PKCS7(128).unpadder()
-        dados = unpadder.update(dados_padded) + unpadder.finalize()
-    except Exception:
-        raise ValueError("Senha incorreta ou arquivo corrompido.")
-
-    with open(saida, "wb") as f:
-        f.write(dados)
-
+        with open(entrada, "rb") as fin, open(temp, "wb") as fout:
+            v2 = fin.read(4) == ENC_MAGIC
+            fin.seek(0)
+            (_descriptografar_v2 if v2 else _descriptografar_v1)(fin, fout, senha)
+        os.replace(temp, saida)
+    finally:
+        if os.path.exists(temp):
+            os.remove(temp)   # nada de texto parcial de um arquivo adulterado
     log.info(f"Descriptografia OK: {os.path.basename(entrada)}")
-
-
-
 
 
 # ─── Calculadora de Hash ─────────────────────────────────────

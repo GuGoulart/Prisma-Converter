@@ -58,7 +58,7 @@ Unlike conventional online services, Prisma runs **100% locally on your machine*
 |---|---|
 | 📄 **PDFs** | Merge, Split by pages, Password Protect/Unprotect, Compress, and Watermark |
 | 🖼️ **Images** | PDF batch media extraction, QR Code generator/reader, and Color Palette extractor |
-| 🔒 **Security** | AES-256-CBC Encryption, Checksum Hashes (MD5, SHA1, SHA256), and password-protected ZIPs |
+| 🔒 **Security** | AES-256-GCM authenticated encryption, Checksum Hashes (MD5, SHA1, SHA256), and password-protected ZIPs |
 | 📁 **Utilities** | Automated batch file renaming and Excel/CSV spreadsheet merging |
 
 ### 🎨 Modern Design & Customization

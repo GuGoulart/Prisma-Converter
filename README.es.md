@@ -58,7 +58,7 @@ A diferencia de los servicios en línea tradicionales, Prisma funciona **100% de
 |---|---|
 | 📄 **PDFs** | Unir múltiples PDFs, Dividir por páginas, Proteger/Desproteger con contraseña, Comprimir y Añadir Marca de Agua |
 | 🖼️ **Imágenes** | Extracción masiva de imágenes de PDF, Generador/Lector de Códigos QR y Extractor de Paleta de Colores |
-| 🔒 **Seguridad** | Cifrado AES-256-CBC, Verificación por Hashes (MD5, SHA1, SHA256) y creación de ZIP protegido con contraseña |
+| 🔒 **Seguridad** | Cifrado autenticado AES-256-GCM, Verificación por Hashes (MD5, SHA1, SHA256) y creación de ZIP protegido con contraseña |
 | 📁 **Utilidades** | Renombrado masivo inteligente y Fusión de hojas de cálculo Excel/CSV |
 
 ### 🎨 Diseño Moderno y Personalización
