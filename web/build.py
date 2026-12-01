@@ -61,6 +61,14 @@ REDIRECIONAMENTOS = {
 # O motor web (que atende as chamadas /api/...) entra antes do app.js
 MOTOR = '<script type="module" src="/engine/api.js"></script>\n'
 
+CSP = (
+    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; "
+    "connect-src 'self' blob: data: https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; "
+    "img-src 'self' blob: data:; media-src 'self' blob:; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; "
+    "object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'"
+)
+
 # Cabeçalhos de segurança. COOP/COEP não são usados de propósito: exigiriam CORP em
 # todos os recursos externos (CDN) e não são necessários para o ffmpeg.wasm single-thread.
 CABECALHOS = {
@@ -68,6 +76,9 @@ CABECALHOS = {
     "X-Frame-Options": "SAMEORIGIN",
     "Referrer-Policy": "same-origin",
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    # Só o próprio site roda código. Da CDN vêm apenas arquivos conferidos por SHA-256
+    # (viram blob:); a Hugging Face entrega os modelos da transcrição.
+    "Content-Security-Policy": CSP,
 }
 
 

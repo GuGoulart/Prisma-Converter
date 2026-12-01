@@ -2,12 +2,37 @@
  * util.js — utilitários do motor web do Prisma (tudo roda no navegador).
  */
 
-// Versões fixas dos motores pesados, servidos pelo jsDelivr (CDN gratuita e sem
-// limite de banda) para não gastar a banda da hospedagem do site.
-export const CDN = {
-    ffmpegCore: "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm",
-    mupdf: "https://cdn.jsdelivr.net/npm/mupdf@1.26.4/dist/mupdf.js",
-};
+import INTEGRIDADE from "./integridade.json";
+export { CDN } from "./cdn.js";
+
+/** MuPDF servido pelo próprio site (copiado do node_modules no build). */
+export const MUPDF_LOCAL = "/vendor/mupdf/mupdf.js";
+
+const _verificadas = {};
+/**
+ * Baixa um arquivo de código da CDN SÓ se o SHA-256 bater com engine/integridade.json
+ * (o navegador confere: fetch com "integrity", o mesmo mecanismo do SRI) e devolve um
+ * endereço blob: local. Um pacote adulterado na CDN é recusado antes de rodar.
+ */
+export function urlVerificada(url, tipo) {
+    if (!_verificadas[url]) {
+        _verificadas[url] = (async () => {
+            const integrity = INTEGRIDADE[url];
+            if (!integrity) throw new Error(`Sem hash de integridade para ${url}`);
+            let r;
+            try {
+                r = await fetch(url, { integrity, credentials: "omit", cache: "force-cache" });
+            } catch {
+                throw new ErroUsuario("Não foi possível baixar um componente do Prisma, ou ele não passou na verificação de " +
+                    "integridade (por segurança, não foi usado). Verifique a internet e tente de novo.", 503);
+            }
+            if (!r.ok) throw new ErroUsuario(`Não foi possível baixar um componente do Prisma (erro ${r.status}).`, 503);
+            return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: tipo }));
+        })();
+        _verificadas[url].catch(() => { delete _verificadas[url]; });
+    }
+    return _verificadas[url];
+}
 
 /** Limite prático de arquivo no navegador (a memória do WebAssembly é limitada). */
 export const LIMITE_MB = 500;

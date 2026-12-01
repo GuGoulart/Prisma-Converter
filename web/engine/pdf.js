@@ -2,11 +2,11 @@
  * pdf.js — Ferramentas de PDF no navegador com MuPDF (WebAssembly).
  * É o mesmo motor do PyMuPDF usado em core/pdf_tools.py, então os resultados batem.
  */
-import { CDN, ErroUsuario, base, bytesDe, zipar, carregarImagem, canvasDe, canvasParaBlob } from "./util.js";
+import { MUPDF_LOCAL, ErroUsuario, base, bytesDe, zipar, carregarImagem, canvasDe, canvasParaBlob } from "./util.js";
 
 let _mupdf = null;
 export async function mupdf() {
-    if (!_mupdf) _mupdf = await import(/* @vite-ignore */ CDN.mupdf);
+    if (!_mupdf) _mupdf = await import(/* @vite-ignore */ MUPDF_LOCAL);
     return _mupdf;
 }
 

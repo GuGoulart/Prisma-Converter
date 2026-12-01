@@ -49,3 +49,14 @@ Lembrete: o plano Hobby da Vercel é só para uso não comercial e tem 100 GB/m�
 - Arquivos acima de 500 MB (limite de memória do WebAssembly)
 
 Essas ferramentas mostram um aviso com o link para baixar o app (`/#baixar`).
+
+## Segurança do código de terceiros
+
+- O MuPDF e o worker do ffmpeg.wasm são servidos pelo próprio site (`/vendor`).
+- Os arquivos grandes demais para a hospedagem (núcleo do FFmpeg, transformers.js e
+  onnxruntime) vêm do jsDelivr com **versão fixa** e só rodam se o SHA-256 bater com
+  `engine/integridade.json` (o navegador confere com `fetch(..., { integrity })`).
+- O site manda uma `Content-Security-Policy` (ver `build.py` e `vercel.json`).
+
+Ao trocar a versão de algum desses arquivos em `engine/cdn.js`, rode `node gerar-integridade.mjs`
+(ele confere a CDN contra o pacote npm quando possível) e depois `npm run build`.
