@@ -435,6 +435,25 @@ def _office_ppt_para_pdf(entrada, saida):
         pythoncom.CoUninitialize()
 
 
+# ─── Limites ao renderizar PDF em imagem (DoS por PDF gigante) ──────────────
+MAX_PAGINAS_RENDER = 500
+MAX_PIXELS_PAGINA = 50_000_000   # ~50 megapixels por página
+
+
+def _checar_paginas(doc):
+    if doc.page_count > MAX_PAGINAS_RENDER:
+        raise ValueError(f"O PDF tem {doc.page_count} páginas; o limite para gerar imagens é "
+                         f"{MAX_PAGINAS_RENDER}. Divida o PDF antes (Ferramentas de PDF → Dividir).")
+
+
+def _pixmap(page, escala: float, **kw):
+    """get_pixmap com teto de pixels: páginas enormes (MediaBox gigante) saem em escala menor."""
+    w, h = page.rect.width * escala, page.rect.height * escala
+    if w * h > MAX_PIXELS_PAGINA:
+        escala *= (MAX_PIXELS_PAGINA / (w * h)) ** 0.5
+    return page.get_pixmap(matrix=fitz.Matrix(escala, escala), **kw)
+
+
 # ─── PDF → DOCX ──────────────────────────────────────────────────
 
 def _pdf2docx_worker(entrada: str, saida: str, inicio: int = 0, fim: int = None):
@@ -657,9 +676,9 @@ def pdf_para_pptx(entrada: str, saida: str):
     temp_dir = tempfile.mkdtemp()
 
     try:
+        _checar_paginas(doc)
         for i, page in enumerate(doc):
-            mat = fitz.Matrix(2.5, 2.5)
-            pix = page.get_pixmap(matrix=mat, alpha=False)
+            pix = _pixmap(page, 2.5, alpha=False)
             img = os.path.join(temp_dir, f"pg_{i:04d}.png")
             pix.save(img)
             slide = prs.slides.add_slide(layout_branco)
@@ -899,9 +918,10 @@ def _pdf_para_imagem_completo(pdf_path: str, saida: str, fmt: str = "png"):
     # AUD-008: io e zipfile já importados no topo do módulo
     doc = fitz.open(pdf_path)
     try:
+        _checar_paginas(doc)
         with zipfile.ZipFile(saida, 'w', zipfile.ZIP_DEFLATED) as zipf:
             for i, page in enumerate(doc):
-                pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
+                pix = _pixmap(page, 2)
                 img_name = f"pagina_{i+1:03d}.{fmt}"
                 
                 if fmt in ("jpg", "webp", "heic"):
@@ -1074,8 +1094,9 @@ def pdf_para_txt_ocr(entrada: str, saida: str):
     doc = fitz.open(entrada)
     texto_total = []
     try:
+        _checar_paginas(doc)
         for page in doc:
-            pix = page.get_pixmap(matrix=fitz.Matrix(2, 2))
+            pix = _pixmap(page, 2)
             img = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB")
             texto = pytesseract.image_to_string(img, lang="por+eng")
             texto_total.append(texto)

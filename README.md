@@ -160,7 +160,7 @@ Prisma-Converter/
 ## 🔒 Privacidade & Segurança
 
 * 💻 **Processamento 100% Local:** Nada é enviado para a nuvem; os dados nunca trafegam pela internet pública.
-* 🗑️ **Limpeza Automática:** Ciclo de vida de arquivos temporários com exclusão segura e expurgo automático na inicialização.
+* 🗑️ **Limpeza Automática:** os arquivos temporários são sobrescritos com zeros e apagados automaticamente (também na inicialização). Em SSDs e pastas sincronizadas na nuvem a sobrescrita não garante que os dados fiquem irrecuperáveis.
 * 🛡️ **Proteção Robusta:** Sanitização rigorosa de nomes de arquivos contra *Path Traversal*, proteção contra *Zip Bombs* e validação de cabeçalhos MIME.
 
 ---

@@ -3,6 +3,7 @@ import uuid
 import logging
 from flask import Blueprint, request, send_file
 
+from core.limites import limitar_concorrencia
 from core.security import rate_limit_required, validar_csrf
 from core.pdf_tools import (
     mesclar_pdfs, dividir_pdf, proteger_pdf, desproteger_pdf,
@@ -15,6 +16,7 @@ from core.utils import (
 
 log = logging.getLogger(__name__)
 pdf_bp = Blueprint("pdf", __name__)
+limitar_concorrencia(pdf_bp)
 
 
 @pdf_bp.route("/api/pdf/mesclar", methods=["POST"])

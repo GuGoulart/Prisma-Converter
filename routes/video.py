@@ -18,6 +18,7 @@ import logging
 from flask import Blueprint, request, jsonify
 from werkzeug.utils import secure_filename
 
+from core.limites import limitar_concorrencia, limitar_upload
 from core.security import (
     validar_csrf, validar_extensao_video, obter_extensao, rate_limit_required,
     midia_parece_segura
@@ -37,6 +38,8 @@ log = logging.getLogger(__name__)
 video_bp = Blueprint("video", __name__)
 
 MAX_VIDEO_MB = 200
+limitar_upload(video_bp, MAX_VIDEO_MB)
+limitar_concorrencia(video_bp)
 MAX_VIDEO_BYTES = MAX_VIDEO_MB * 1024 * 1024
 
 
