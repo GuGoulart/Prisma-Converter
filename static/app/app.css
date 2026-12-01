@@ -343,27 +343,45 @@ body.landing main{max-width:none;padding:0}
 .aviso a{color:inherit;font-weight:700}
 .done textarea.out{width:100%;min-height:160px;resize:vertical;border:0;color:inherit;font-family:var(--text);font-size:15px;line-height:1.5}
 .lp-dl{background:var(--surf);border-block:2px solid var(--ink)}
-.dlgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.dlcard{background:var(--bg);border:2px solid var(--ink);border-radius:var(--r-lg);padding:24px;display:grid;gap:14px;align-content:start}
-.dlcard .top{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.dlcard .peso{font-family:var(--display);font-size:14px;color:var(--soft)}
-.dlcard ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:15px}
-.dlcard li{padding-left:26px;position:relative}
-.dlcard li::before{position:absolute;left:0;top:0;font-weight:700;font-family:var(--display)}
-.dlcard li.pro::before{content:"✓";color:var(--ink)}
-.dlcard li.contra::before{content:"✕";color:var(--hot)}
-.dlcard .go{text-decoration:none;display:flex;align-items:center;justify-content:center}
 .lp-dl details{margin-top:24px;border-top:1.5px solid var(--line);padding-top:16px;max-width:80ch}
 .lp-dl summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
 .lp-dl details p{color:var(--soft)}
 .lp-dl details a{color:inherit;font-weight:700}
-@media (max-width:700px){.dlgrid{grid-template-columns:1fr}}
 
-.dlapk{margin-top:20px}
-.apkcorpo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;align-items:center}
-.apkcorpo>div{display:grid;gap:14px}
-.apkqr{margin:0;display:grid;justify-items:center;gap:8px;max-width:190px;text-align:center;font-size:14px;color:var(--soft)}
-.apkqr img{background:#fff;padding:8px;border-radius:6px;width:148px;height:148px}
-.dlapk details ol{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
+/* ---------- Apps (Windows e Android) ---------- */
+.ap-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
+.ap{background:var(--bg);border:2px solid var(--ink);border-radius:var(--r-lg);padding:clamp(20px,2.4vw,28px);display:grid;gap:18px}
+.ap-top{display:flex;gap:14px;align-items:center}
+.ap-top h3{font-size:24px}
+.ap-ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none}
+.ap-ico svg{width:28px;height:28px}
+.ap-win .ap-ico{background:#0032A8;color:#FEF1CF}
+.ap-and .ap-ico{background:#FC3B7F;color:#001B57}
+[data-skin=mare] .ap-win .ap-ico{box-shadow:inset 0 0 0 2px #FEF1CF}
+.ap-req{font-size:14px;color:var(--soft)}
+.ap-txt{color:var(--soft);margin:0}
+.ap .go{text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px;font-size:15px}
+.ap .go.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.ap-opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ap-op{background:var(--surf);border:1.5px solid var(--line);border-radius:var(--r-md);padding:16px;display:grid;gap:10px;grid-template-rows:auto 1fr auto}
+.ap-op-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.ap-op-top b{font-family:var(--display);font-size:18px}
+.ap-peso{font-family:var(--display);font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);white-space:nowrap}
+.ap-op p{font-size:14px;color:var(--soft);margin:0}
+.ap-baixar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
+.ap-mini{font-size:13px;color:var(--soft);margin:8px 0 0}
+.ap-qr{margin:0;display:grid;gap:6px;justify-items:center;text-align:center;font-size:12px;color:var(--soft);max-width:150px}
+.ap-qr img{background:#fff;padding:8px;border-radius:8px;width:132px;height:132px}
+.ap-nota{border-left:4px solid var(--hot);background:color-mix(in srgb,var(--hot) 9%,transparent);border-radius:0 var(--r-md) var(--r-md) 0;padding:12px 14px;font-size:14px;line-height:1.5}
+.ap-nota p{margin:4px 0 0}
+.lp-dl .ap-ajuda{margin:0;max-width:none;border-top:1.5px solid var(--line);padding-top:4px}
+.lp-dl .ap-ajuda summary{font-size:15px}
+.ap-ajuda p,.ap-ajuda ol{font-size:14px;color:var(--soft)}
+.ap-ajuda ol{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
+@media (max-width:960px){.ap-grid{grid-template-columns:1fr}}
+@media (max-width:520px){.ap-opcoes{grid-template-columns:1fr}}
 /* No celular o QR não faz sentido: o botão já baixa no próprio aparelho */
-@media (max-width:700px),(pointer:coarse){.apkcorpo{grid-template-columns:1fr}.apkqr{display:none}}
+@media (pointer:coarse),(max-width:600px){.ap-baixar{grid-template-columns:1fr}.ap-qr{display:none}}
+/* No celular, o app Android aparece primeiro */
+@media (pointer:coarse) and (max-width:960px){.ap-and{order:-1}}
+
