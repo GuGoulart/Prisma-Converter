@@ -100,6 +100,16 @@ O GitHub Actions ([release-windows.yml](.github/workflows/release-windows.yml)) 
 
 ---
 
+## 📱 App para Android
+
+Baixe o [**Prisma-Android.apk**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Android.apk) no celular e abra o arquivo. Como o app não está na Play Store, o Android pede para permitir "instalar apps desta fonte".
+
+São as mesmas ferramentas da versão web, com todo o processamento feito no próprio celular. Os resultados abrem a tela "Compartilhar" do Android (salvar em Arquivos, Drive, WhatsApp...). Word/Excel/PowerPoint → PDF e baixar por link continuam só no app Windows.
+
+Para gerar o APK: `cd web && npm ci && cd ../mobile && npm ci && npm run build && npx cap sync android && cd android && ./gradlew assembleDebug` (requer Node 24, Python 3, JDK 21 e Android SDK). Nas releases o GitHub Actions ([release-android.yml](.github/workflows/release-android.yml)) faz isso sozinho.
+
+---
+
 ## ⚡ Rodar a partir do código-fonte
 
 ### 1-Clique com Atalho na Área de Trabalho

@@ -8,26 +8,48 @@ export { CDN } from "./cdn.js";
 /** MuPDF servido pelo próprio site (copiado do node_modules no build). */
 export const MUPDF_LOCAL = "/vendor/mupdf/mupdf.js";
 
+/** Avisa a interface do progresso (0 a 1) de um download ou processamento. */
+export function avisarProgresso(p, texto) {
+    try { dispatchEvent(new CustomEvent("prisma:progresso", { detail: { p, texto } })); } catch { /* sem interface */ }
+}
+
+const MSG_INTEGRIDADE = "Não foi possível baixar um componente do Prisma, ou ele não passou na verificação de " +
+    "integridade (por segurança, não foi usado). Verifique a internet e tente de novo.";
+const _b64 = (buf) => { let s = ""; const b = new Uint8Array(buf); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+
 const _verificadas = {};
 /**
- * Baixa um arquivo de código da CDN SÓ se o SHA-256 bater com engine/integridade.json
- * (o navegador confere: fetch com "integrity", o mesmo mecanismo do SRI) e devolve um
- * endereço blob: local. Um pacote adulterado na CDN é recusado antes de rodar.
+ * Baixa um arquivo de código da CDN e SÓ o entrega se o SHA-256 bater com
+ * engine/integridade.json (mesma garantia do SRI; o hash é conferido aqui para dar
+ * para mostrar a porcentagem do download). Devolve um endereço blob: local: um
+ * pacote adulterado na CDN é recusado antes de rodar.
  */
-export function urlVerificada(url, tipo) {
+export function urlVerificada(url, tipo, rotulo) {
     if (!_verificadas[url]) {
         _verificadas[url] = (async () => {
             const integrity = INTEGRIDADE[url];
             if (!integrity) throw new Error(`Sem hash de integridade para ${url}`);
-            let r;
+            let buf;
             try {
-                r = await fetch(url, { integrity, credentials: "omit", cache: "force-cache" });
-            } catch {
-                throw new ErroUsuario("Não foi possível baixar um componente do Prisma, ou ele não passou na verificação de " +
-                    "integridade (por segurança, não foi usado). Verifique a internet e tente de novo.", 503);
+                const r = await fetch(url, { credentials: "omit", cache: "force-cache" });
+                if (!r.ok) throw new ErroUsuario(`Não foi possível baixar um componente do Prisma (erro ${r.status}).`, 503);
+                const total = Number(r.headers.get("content-length")) || 0, partes = [];
+                let recebido = 0;
+                for (const leitor = r.body.getReader(); ;) {
+                    const { done, value } = await leitor.read();
+                    if (done) break;
+                    partes.push(value); recebido += value.length;
+                    if (rotulo && total) avisarProgresso(Math.min(0.99, recebido / total), rotulo);
+                }
+                buf = await new Blob(partes).arrayBuffer();
+            } catch (e) {
+                if (e instanceof ErroUsuario) throw e;
+                throw new ErroUsuario(MSG_INTEGRIDADE, 503);
             }
-            if (!r.ok) throw new ErroUsuario(`Não foi possível baixar um componente do Prisma (erro ${r.status}).`, 503);
-            return URL.createObjectURL(new Blob([await r.arrayBuffer()], { type: tipo }));
+            const hash = "sha256-" + _b64(await crypto.subtle.digest("SHA-256", buf));
+            if (hash !== integrity) throw new ErroUsuario(MSG_INTEGRIDADE, 503);
+            if (rotulo) avisarProgresso(1, rotulo);
+            return URL.createObjectURL(new Blob([buf], { type: tipo }));
         })();
         _verificadas[url].catch(() => { delete _verificadas[url]; });
     }

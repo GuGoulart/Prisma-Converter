@@ -4,6 +4,7 @@
 {
 const CFG = JSON.parse(document.getElementById("prisma-config").textContent);
 const WEB = CFG.modo === "web";
+const APP = !!CFG.app;   // app Android (Capacitor): versão web empacotada, sem landing page
 const CSRF = document.querySelector('meta[name="csrf-token"]')?.content || "";
 const CONVERSOES = CFG.conversoes;     // o que dá pra converter AQUI (motores instalados / navegador)
 const TODAS = CFG.todas || CONVERSOES; // formatos que o Prisma conhece (para explicar o que falta)
@@ -210,6 +211,11 @@ async function carregarHistorico(){
   if(route==="historico") render();
 }
 function salvarBlob(blob,nome){
+  // App Android: a WebView ignora downloads; a ponte nativa abre "salvar/compartilhar"
+  if(window.PrismaNativo){
+    window.PrismaNativo.salvar(blob,nome).catch(e=>{ if(!/cancel/i.test(e?.message||"")) toast("Não foi possível salvar: "+(e?.message||e)); });
+    return;
+  }
   const url=URL.createObjectURL(blob);
   const a=Object.assign(document.createElement("a"),{href:url,download:nome});
   document.body.appendChild(a); a.click(); a.remove();
@@ -264,10 +270,25 @@ function bindDrop(el,onFiles){
 function progresso(host,label){
   host.innerHTML=`<div class="prog"><div class="bar indet"><i></i><i></i><i></i></div><span>${esc(label)}</span></div>`;
   const bar=host.querySelector(".bar"), bars=bar.querySelectorAll("i"), span=host.querySelector("span");
-  return {
-    pct(p,texto){ bar.classList.remove("indet"); bars.forEach((b,i)=>b.style.width=(Math.max(0,Math.min(1,p*3-i))*33.34)+"%"); if(texto) span.textContent=texto; },
-    texto(t){ span.textContent=t; }
+  let base=label;
+  const api={
+    // Mostra a porcentagem sempre que o progresso é conhecido
+    pct(p,texto){
+      const v=Math.max(0,Math.min(1,Number(p)||0));
+      bar.classList.remove("indet"); bars.forEach((b,i)=>b.style.width=(Math.max(0,Math.min(1,v*3-i))*33.34)+"%");
+      if(texto) base=texto;
+      span.textContent=`${base} ${Math.floor(v*100)}%`;
+    },
+    texto(t){ base=t; span.textContent=t; }
   };
+  // O motor (web/Android) avisa o progresso de downloads e do FFmpeg por um evento global
+  const ouvir=e=>{
+    if(!host.contains(span)){ removeEventListener("prisma:progresso",ouvir); return; }
+    const {p,texto}=e.detail||{};
+    if(typeof p==="number") api.pct(p,texto); else if(texto) api.texto(texto);
+  };
+  addEventListener("prisma:progresso",ouvir);
+  return api;
 }
 function doneBox(e,extra=""){
   return `<div class="done" role="status"><div class="dtop">${extBadge(e.name,true)}<div class="dtx"><span class="dok">Pronto</span><b>${esc(e.name)}</b><span>${size(e.size)}</span></div><svg class="stamp" viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19" fill="currentColor"/><path d="m12 21 6.5 6.5L31 15" fill="none" stroke="var(--hot)" stroke-width="4.2"/></svg></div>${extra}<div class="row"><button class="go" type="button" data-dl="${e.id}">Baixar</button><button class="btn2" type="button" data-again>Fazer outro</button></div></div>`;
@@ -292,7 +313,7 @@ function vInicio(){
   const D=CFG.downloads||{};
   return `<header class="lp-top"><div class="wrap">
     <a class="brand" href="#inicio" aria-label="Prisma, início"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 36 34H4z" fill="#FC3B7F"/><path d="M20 4 36 34H20z" fill="#FEF1CF" opacity=".9"/><path d="M20 4 28 34H20z" fill="#0032A8" opacity=".55"/></svg>Prisma</a>
-    <nav class="lp-links" aria-label="Nesta página"><button type="button" data-jump="lp-tools">Ferramentas</button><button type="button" data-jump="lp-how">Como funciona</button><button type="button" data-jump="lp-priv">Privacidade</button>${WEB?'<button type="button" data-jump="lp-dl">App para Windows</button>':""}</nav>
+    <nav class="lp-links" aria-label="Nesta página"><button type="button" data-jump="lp-tools">Ferramentas</button><button type="button" data-jump="lp-how">Como funciona</button><button type="button" data-jump="lp-priv">Privacidade</button>${WEB?'<button type="button" data-jump="lp-dl">Apps</button>':""}</nav>
     <a class="go cta" href="#converter">Abrir o Prisma</a>
   </div></header>
 
@@ -338,7 +359,7 @@ function vInicio(){
   </div></section>
 
   ${WEB?`<section class="band lp-dl" id="lp-dl"><div class="wrap">
-    <div class="sec-head"><h2>App para Windows</h2><p>Opcional. Instale se precisar de Word, Excel ou PowerPoint → PDF, baixar vídeos por link, OCR ou arquivos acima de ${CFG.limiteMb||500} MB.</p></div>
+    <div class="sec-head"><h2>Apps para Windows e Android</h2><p>Opcional. O app Windows é para quem precisa de Word, Excel ou PowerPoint → PDF, baixar vídeos por link, OCR ou arquivos acima de ${CFG.limiteMb||500} MB.</p></div>
     <div class="dlgrid">
       <div class="dlcard"><div class="top"><h3>Prisma Leve</h3><span class="peso">~250 MB</span></div>
         <ul><li class="pro">Download menor e mais rápido</li><li class="pro">Se quiser, baixa o LibreOffice (grátis) durante a instalação</li><li class="contra">Precisa de internet durante a instalação pra baixar o LibreOffice (~350 MB)</li></ul>
@@ -347,6 +368,9 @@ function vInicio(){
         <ul><li class="pro">Já vem com o LibreOffice: instala tudo de uma vez</li><li class="pro">Instala sem internet (bom pra levar no pendrive)</li><li class="contra">Download maior e ocupa ~1 GB a mais no disco</li></ul>
         <a class="go" href="${esc(D.completo||"#")}">Baixar Prisma Completo</a></div>
     </div>
+    ${D.apk?`<div class="dlcard dlapk"><div class="top"><h3>Prisma para Android</h3><span class="peso">APK</span></div>
+      <ul><li class="pro">As mesmas ferramentas deste site, num app que funciona sem abrir o navegador</li><li class="pro">Tudo é processado no celular: nenhum arquivo sai do aparelho</li><li class="contra">Fora da Play Store: o Android pede para permitir "instalar apps desta fonte"</li></ul>
+      <a class="go" href="${esc(D.apk)}">Baixar para Android</a></div>`:""}
     <details><summary>O Windows mostrou "O Windows protegeu o computador"?</summary>
       <p>Esse aviso aparece pra qualquer programa novo sem certificado digital pago. Não quer dizer que o arquivo é perigoso. Mas também não prova que o arquivo é o original, então confira antes: no PowerShell, rode <code>Get-FileHash .\\Prisma-Setup-Leve.exe</code> (ou <code>-Completo</code>) e compare com o <b>SHA256SUMS.txt</b> da <a href="${esc(D.pagina||"#")}" target="_blank" rel="noopener">página de versões no GitHub</a>. Se for igual, clique em <b>Mais informações → Executar assim mesmo</b>. Se for diferente, não execute. Se preferir não instalar nada, use a versão web, que não tem esse aviso.</p>
     </details>
@@ -459,8 +483,9 @@ function render(){
   syncTrack(true);
 }
 /* A página de apresentação (landing) só existe no site; o app Windows abre direto no Conversor */
-const INICIAL = WEB ? "inicio" : "converter";
-const rotaDe = h => (SECTIONS.some(s=>s[0]===h) && (WEB || h!=="inicio")) ? h : INICIAL;
+const COM_LANDING = WEB && !APP;
+const INICIAL = COM_LANDING ? "inicio" : "converter";
+const rotaDe = h => (SECTIONS.some(s=>s[0]===h) && (COM_LANDING || h!=="inicio")) ? h : INICIAL;
 function go(){
   const h=location.hash.slice(1);
   const next=rotaDe(h);
@@ -503,6 +528,7 @@ function wire(){
 }
 document.addEventListener("click",ev=>{
   const link=ev.target.closest("[data-baixar-windows]");
+  if(link&&APP){ev.preventDefault();location.href=(CFG.downloads||{}).pagina||"https://github.com/GuGoulart/Prisma-Converter/releases/latest";return;}
   if(link){ev.preventDefault();location.hash="inicio";setTimeout(()=>document.getElementById("lp-dl")?.scrollIntoView({behavior:"smooth"}),50);return;}
   const t=ev.target.closest("button"); if(!t) return;
   if(t.dataset.jump){document.getElementById(t.dataset.jump).scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});return;}
@@ -557,9 +583,22 @@ async function runTool(){
   if(cur.local==="hash") return doHash(host,vals["Algoritmo"]);
   if(cur.local==="paleta") return doPalette(host);
   const htmlAntes=host.innerHTML;
-  progresso(host,`${cur.verb}…`);
+  const prog=progresso(host,`${cur.verb}…`);
+  let consulta=null;
   try{
-    const resp=await chamar(cur.api,cur.form(vals,S.files));
+    const corpo=cur.form(vals,S.files);
+    if(cur.id==="link"&&!WEB){
+      const tid=crypto.randomUUID(); corpo.append("task_id",tid);
+      consulta=setInterval(async()=>{
+        try{
+          const j=await (await fetch("/api/video/progresso/"+tid)).json();
+          if(j.status==="downloading") prog.pct(j.pct/100,["Baixando…",j.speed,j.eta?`faltam ${j.eta}`:""].filter(Boolean).join(" · "));
+          else if(j.status==="finished") prog.texto("Finalizando o arquivo…");
+        }catch{ /* a próxima consulta tenta de novo */ }
+      },800);
+    }
+    const resp=await chamar(cur.api,corpo);
+    clearInterval(consulta);
     if(cur.resultado==="qr"){
       const cods=resp.json.codigos||[];
       host.innerHTML=`<div class="done"><b>Pronto.</b><p>Conteúdo do QR Code:</p>${cods.map(c=>`<div class="out">${esc(c.dados)}</div>`).join("")}<div class="row"><button class="go" type="button" id="cp">Copiar</button><button class="btn2" type="button" data-again>Ler outro</button></div></div>`;
@@ -573,6 +612,7 @@ async function runTool(){
     const extra=cur.resultado==="texto"&&resp.json?.texto?`<textarea class="out" readonly aria-label="Texto transcrito">${esc(resp.json.texto)}</textarea>`:"";
     host.innerHTML=doneBox(e,extra);
   }catch(err){
+    clearInterval(consulta);
     host.innerHTML=htmlAntes; wire();
     $("#toolGo").onclick=runTool;
     fail(err.message||String(err));

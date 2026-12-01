@@ -2,13 +2,24 @@
  * transcricao.js — Áudio → texto/SRT/JSON com Whisper rodando no navegador (transformers.js).
  * O modelo é baixado da Hugging Face na 1ª vez e fica no cache do navegador.
  */
-import { CDN, ErroUsuario, base, urlVerificada } from "./util.js";
+import { CDN, ErroUsuario, base, urlVerificada, avisarProgresso } from "./util.js";
 import { paraWav16k } from "./midia.js";
 
 // No navegador, "medium"/"large" seriam pesados demais (centenas de MB): usam o small.
 const MODELOS = { tiny: "onnx-community/whisper-tiny", base: "onnx-community/whisper-base", small: "onnx-community/whisper-small" };
 const IDIOMAS = { pt: "portuguese", en: "english", es: "spanish" };
 const ROTULO_IDIOMA = { pt: "pt-BR", en: "en-US", es: "es-ES", auto: "auto" };
+
+/** Progresso somado de todos os arquivos do modelo (são vários, baixados em paralelo). */
+function progressoModelo() {
+    const arquivos = {};
+    return (ev) => {
+        if (ev?.status !== "progress" || !ev.total) return;
+        arquivos[ev.file] = [ev.loaded || 0, ev.total];
+        const [feito, total] = Object.values(arquivos).reduce((a, [l, t]) => [a[0] + l, a[1] + t], [0, 0]);
+        avisarProgresso(Math.min(0.99, feito / total), "Baixando o modelo de IA (só na 1ª vez)…");
+    };
+}
 
 const _pipes = {};
 async function obterPipeline(modelo) {
@@ -18,7 +29,7 @@ async function obterPipeline(modelo) {
             const [modulo, ortMjs, ortWasm] = await Promise.all([
                 urlVerificada(CDN.transformers, "text/javascript"),
                 urlVerificada(`${CDN.ort}/ort-wasm-simd-threaded.asyncify.mjs`, "text/javascript"),
-                urlVerificada(`${CDN.ort}/ort-wasm-simd-threaded.asyncify.wasm`, "application/wasm"),
+                urlVerificada(`${CDN.ort}/ort-wasm-simd-threaded.asyncify.wasm`, "application/wasm", "Baixando o motor de IA (só na 1ª vez)…"),
             ]);
             const { pipeline, env } = await import(/* @vite-ignore */ modulo);
             env.backends.onnx.wasm.wasmPaths = { mjs: ortMjs, wasm: ortWasm };
@@ -26,10 +37,10 @@ async function obterPipeline(modelo) {
             let temGpu = false;
             try { temGpu = !!(await navigator.gpu?.requestAdapter()); } catch { /* sem WebGPU */ }
             if (temGpu) {
-                try { return await pipeline("automatic-speech-recognition", modelo, { dtype: "q8", device: "webgpu" }); }
+                try { return await pipeline("automatic-speech-recognition", modelo, { dtype: "q8", device: "webgpu", progress_callback: progressoModelo() }); }
                 catch (e) { console.warn("[transcricao] WebGPU falhou, usando CPU:", e); }
             }
-            return await pipeline("automatic-speech-recognition", modelo, { dtype: "q8", device: "wasm" });
+            return await pipeline("automatic-speech-recognition", modelo, { dtype: "q8", device: "wasm", progress_callback: progressoModelo() });
         })();
         _pipes[modelo].catch(() => { delete _pipes[modelo]; });  // permite tentar de novo
     }

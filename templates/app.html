@@ -25,7 +25,7 @@
     <div class="navtrack" id="navtrack" aria-hidden="true"><i></i></div>
     <div class="side-foot">
       <a class="meter" id="meter" href="#historico"></a>
-      <p class="local">{% if config.modo == 'web' %}Tudo roda no seu navegador. Nenhum arquivo sai do aparelho.{% else %}Tudo roda no seu computador. Nenhum arquivo sai da máquina.{% endif %}</p>
+      <p class="local">{% if config.app %}Tudo roda no seu celular. Nenhum arquivo sai do aparelho.{% elif config.modo == 'web' %}Tudo roda no seu navegador. Nenhum arquivo sai do aparelho.{% else %}Tudo roda no seu computador. Nenhum arquivo sai da máquina.{% endif %}</p>
     </div>
   </aside>
   <main id="view" tabindex="-1"></main>
