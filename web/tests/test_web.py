@@ -11,6 +11,7 @@ import functools
 import http.server
 import io
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -474,5 +475,22 @@ def test_aviso_historico_salvo(pagina, arquivos):
     assert "somem quando você fecha" in pagina.inner_text("#polAviso")
     pagina.select_option("#pol", "Nunca")
     assert "sem senha" in pagina.inner_text("#polAviso")
+    assert not pagina.erros, pagina.erros
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg local necessário para gerar os arquivos")
+def test_progresso_com_porcentagem(pagina, arquivos):
+    """Downloads do motor e o processamento mostram a porcentagem na barra."""
+    abrir(pagina, "/#audio")
+    pagina.evaluate("""() => { window.__textos = [];
+        new MutationObserver(() => document.querySelectorAll('.prog span').forEach(s => window.__textos.push(s.textContent)))
+          .observe(document.body, { subtree: true, childList: true, characterData: true }); }""")
+    pagina.set_input_files("#toolDrop input", os.path.join(arquivos, "tom.wav"))
+    pagina.click("#toolGo")
+    pagina.wait_for_selector(".done", timeout=120000)
+    textos = pagina.evaluate("window.__textos")
+    com_pct = [t for t in textos if re.search(r"\d+%$", t)]
+    assert com_pct, textos[-10:]
+    assert any("motor de áudio e vídeo" in t for t in com_pct), sorted(set(com_pct))[:10]
     assert not pagina.erros, pagina.erros
 

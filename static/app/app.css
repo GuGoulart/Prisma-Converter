@@ -358,3 +358,5 @@ body.landing main{max-width:none;padding:0}
 .lp-dl details p{color:var(--soft)}
 .lp-dl details a{color:inherit;font-weight:700}
 @media (max-width:700px){.dlgrid{grid-template-columns:1fr}}
+
+.dlapk{margin-top:20px}

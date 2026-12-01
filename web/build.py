@@ -48,8 +48,15 @@ CONFIG = {
         "leve": f"{RELEASES}/latest/download/Prisma-Setup-Leve.exe",
         "completo": f"{RELEASES}/latest/download/Prisma-Setup-Completo.exe",
         "pagina": f"{RELEASES}/latest",
+        "apk": f"{RELEASES}/latest/download/Prisma-Android.apk",
     },
 }
+
+# PRISMA_APP=1: build para o app Android (mobile/). Sem landing page e com a ponte
+# nativa (salvar/compartilhar arquivos), que o mobile/build-mobile.mjs gera.
+APP = os.environ.get("PRISMA_APP") == "1"
+if APP:
+    CONFIG["app"] = True
 
 # Endereços do frontend antigo → seção do app novo
 REDIRECIONAMENTOS = {
@@ -60,6 +67,8 @@ REDIRECIONAMENTOS = {
 
 # O motor web (que atende as chamadas /api/...) entra antes do app.js
 MOTOR = '<script type="module" src="/engine/api.js"></script>\n'
+if APP:
+    MOTOR = '<script type="module" src="/engine/nativo.js"></script>\n' + MOTOR
 
 CSP = (
     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; worker-src 'self' blob:; "

@@ -1,0 +1,21 @@
+{
+  "name": "prisma-android",
+  "private": true,
+  "description": "Prisma Converter para Android: a versão web (processamento no aparelho) empacotada com Capacitor",
+  "license": "GPL-3.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build-mobile.mjs",
+    "sync": "node build-mobile.mjs && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.0.0",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/share": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0",
+    "esbuild": "0.25.10"
+  }
+}
