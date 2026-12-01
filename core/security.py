@@ -405,3 +405,28 @@ def verificar_zip_bomb(caminho_zip: str, ext: str = "zip") -> bool:
     except OSError:
         return False
 
+
+# ── FFmpeg só lê arquivos locais (SEC-18) ─────────────────────────────────────
+# O FFmpeg detecta o formato pelo conteúdo: uma playlist (HLS/concat) escondida
+# dentro de um "vídeo" poderia fazê-lo abrir URLs ou outros arquivos. Com a
+# whitelist ele só abre arquivos (e o pipe "-" de saída).
+FFMPEG_PROTOCOLOS = "file,pipe"
+
+
+def endurecer_ffmpeg(cmd: list) -> list:
+    """Insere -protocol_whitelist antes de cada entrada (-i) de um comando ffmpeg,
+    ou logo após o executável no ffprobe (que recebe a entrada como último argumento)."""
+    if not cmd:
+        return cmd
+    exe = os.path.basename(str(cmd[0])).lower()
+    if exe.startswith("ffprobe"):
+        return [cmd[0], "-protocol_whitelist", FFMPEG_PROTOCOLOS, *cmd[1:]]
+    if not exe.startswith("ffmpeg"):
+        return cmd
+    saida = [cmd[0]]
+    for arg in cmd[1:]:
+        if arg == "-i":
+            saida += ["-protocol_whitelist", FFMPEG_PROTOCOLOS]
+        saida.append(arg)
+    return saida
+
