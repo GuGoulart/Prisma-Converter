@@ -25,5 +25,8 @@
   },
   "devDependencies": {
     "esbuild": "0.25.10"
+  },
+  "overrides": {
+    "image-size": "2.3.0"
   }
 }
