@@ -55,5 +55,18 @@ class TestDownloader(unittest.TestCase):
         self.assertEqual(c.get("/api/video/progresso/a1b2c3d4-e5f6").status_code, 200)
 
 
+    def test_erros_nao_vazam_caminhos(self):
+        segredo = r"C:\Users\fulano\AppData\Local\Prisma\downloads\abc.part"
+        for exc in (yt_dlp.utils.DownloadError(f"ERROR: unable to write {segredo}"),
+                    OSError(f"[Errno 13] Permission denied: '{segredo}'")):
+            with self.subTest(exc=type(exc).__name__), \
+                 mock.patch.object(vd, "_url_publica", return_value=True), \
+                 mock.patch.object(vd.yt_dlp, "YoutubeDL", side_effect=exc):
+                ok, erro, _, _ = vd.baixar_video_por_link("https://www.youtube.com/watch?v=x")
+            self.assertFalse(ok)
+            self.assertNotIn("fulano", erro)
+            self.assertNotIn("AppData", erro)
+
+
 if __name__ == "__main__":
     unittest.main()
