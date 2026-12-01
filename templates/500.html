@@ -1,24 +1,22 @@
 <!DOCTYPE html>
-<html lang="pt-BR" data-theme="dark">
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <title>Erro Interno — Prisma</title>
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-    <script src="{{ url_for('static', filename='i18n.js') }}"></script>
-    <script src="{{ url_for('static', filename='theme_customizer.js') }}"></script>
-    <style>
-        body { background: var(--bg); color: var(--text); display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; text-align: center; }
-        h1 { font-size: 64px; color: var(--accent2); margin-bottom: 16px; font-family: var(--font); }
-        p { font-size: 18px; color: var(--muted); margin-bottom: 32px; font-family: var(--font); }
-        a { color: var(--text); border: 1px solid var(--border2); padding: 12px 24px; text-decoration: none; font-weight: 600; font-family: var(--mono); text-transform: uppercase; letter-spacing: 1px; transition: 0.2s; }
-        a:hover { background: rgba(255,255,255,0.05); }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Algo deu errado — Prisma</title>
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@700&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app/app.css">
+<script>document.documentElement.setAttribute("data-skin", matchMedia("(prefers-color-scheme: dark)").matches ? "mare" : "prisma");</script>
 </head>
 <body>
-    <h1>500</h1>
-    <p data-i18n="err.500">Ops! Ocorreu um erro interno no servidor ao processar sua requisição.</p>
-    <a href="/" data-i18n="nav.home">Voltar ao Início</a>
+<main style="max-width:640px;margin:0 auto;padding:18vh 16px 40px">
+  <div class="panel empty">
+    <span class="ext k-img" style="width:72px;height:84px;font-size:18px">500</span>
+    <h1 style="font-size:clamp(28px,5vw,40px)">Algo deu errado</h1>
+    <p class="note" style="margin:0">O Prisma encontrou um erro inesperado. Tente de novo; se continuar, reinicie o app.</p>
+    <a class="go" href="/" style="text-decoration:none">Voltar ao Prisma</a>
+  </div>
+</main>
 </body>
 </html>

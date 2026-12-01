@@ -67,6 +67,10 @@ def rate_limit_required(max_por_minuto=60):
         def decorator(f):
             @wraps(f)
             def decorated_function(*args, **kwargs):
+                # App local: todas as requisições vêm de 127.0.0.1, então limitar por IP
+                # só bloquearia o próprio usuário. Ative com PRISMA_RATE_LIMIT=1.
+                if os.environ.get("PRISMA_RATE_LIMIT") != "1":
+                    return f(*args, **kwargs)
                 ip = extrair_ip_cliente(request)
                 agora = time.time()
                 with _lock_rate:
@@ -129,14 +133,42 @@ def validar_csrf(tok=None):
                 pass
 
     sess_tok = session.get("csrf_token")
-    if not sess_tok:
-        session["csrf_token"] = secrets.token_hex(32)
-        return True
-
-    if not tok:
+    if not sess_tok or not tok:
+        # Sem token na sessão = requisição que não veio de uma página do Prisma
+        # (ex.: formulário de outro site postando em 127.0.0.1). Sempre rejeita.
         return False
 
     return secrets.compare_digest(str(tok), str(sess_tok))
+
+
+def caminho_dentro_de(caminho: str, pasta_base: str) -> bool:
+    """True se o caminho real (resolvendo .., \\ e links) estiver dentro de pasta_base."""
+    try:
+        base = os.path.realpath(pasta_base)
+        alvo = os.path.realpath(caminho)
+        return os.path.commonpath([base, alvo]) == base and alvo != base
+    except (ValueError, OSError):
+        return False
+
+
+# Assinaturas de arquivos de texto que o FFmpeg interpreta como "listas" e que
+# podem fazê-lo ler outros arquivos/URLs (playlist HLS, concat demuxer, etc.).
+_ASSINATURAS_PLAYLIST = (b"#EXTM3U", b"#EXT-X", b"ffconcat", b"[playlist]", b"<?xml", b"<smil", b"#EXTINF")
+
+
+def midia_parece_segura(caminho: str) -> bool:
+    """Bloqueia uploads de 'áudio/vídeo' que na verdade são playlists/scripts/executáveis."""
+    try:
+        with open(caminho, "rb") as f:
+            cabecalho = f.read(1024)
+    except OSError:
+        return False
+    if not cabecalho:
+        return False
+    inicio = cabecalho.lstrip(b"\xef\xbb\xbf \t\r\n").lower()
+    if any(inicio.startswith(a.lower()) for a in _ASSINATURAS_PLAYLIST):
+        return False
+    return not verificar_assinatura_maliciosa(caminho)
 
 
 def csrf_required(f):

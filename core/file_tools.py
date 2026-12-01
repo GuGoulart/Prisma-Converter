@@ -247,7 +247,7 @@ def _formatar_tamanho(bytes_val: int) -> str:
 
 # ─── Renomear em Lote ────────────────────────────────────────
 
-def renomear_em_lote(caminhos: list, padrao: str, saida_zip: str):
+def renomear_em_lote(caminhos: list, padrao: str, saida_zip: str, inicio: int = 1):
     """
     Renomeia múltiplos arquivos com um padrão e empacota em ZIP.
     O padrão pode conter {n} para numeração sequencial.
@@ -268,7 +268,7 @@ def renomear_em_lote(caminhos: list, padrao: str, saida_zip: str):
     padrao = padrao.strip()
 
     with zipfile.ZipFile(saida_zip, "w", zipfile.ZIP_DEFLATED) as zf:
-        for i, caminho in enumerate(caminhos, start=1):
+        for i, caminho in enumerate(caminhos, start=max(0, inicio)):
             if not os.path.exists(caminho):
                 continue
 

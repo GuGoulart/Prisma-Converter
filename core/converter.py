@@ -19,8 +19,9 @@ try:
     # pyrefly: ignore [missing-import]
     from pillow_heif import register_heif_opener
     register_heif_opener()
+    TEM_HEIC = True
 except ImportError:
-    pass
+    TEM_HEIC = False
 
 
 # ─── Motor ───────────────────────────────────────────────────
@@ -40,11 +41,57 @@ def _encontrar_soffice():
 
 SOFFICE = _encontrar_soffice()
 
-if _TEM_WIN32:    MOTOR = "office"
-elif SOFFICE:     MOTOR = "libreoffice"
-else:             MOTOR = None
 
-log.info(f"[Prisma] Motor: {MOTOR or 'NENHUM'}")
+def _office_instalado(progid: str) -> bool:
+    """Confere no registro do Windows se o aplicativo do Office está realmente instalado
+    (ter o pywin32 instalado não significa ter o Office)."""
+    if not _TEM_WIN32:
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, rf"{progid}\CLSID"):
+            return True
+    except OSError:
+        return False
+
+
+OFFICE = {
+    "word": _office_instalado("Word.Application"),
+    "excel": _office_instalado("Excel.Application"),
+    "powerpoint": _office_instalado("PowerPoint.Application"),
+}
+
+if any(OFFICE.values()): MOTOR = "office"
+elif SOFFICE:            MOTOR = "libreoffice"
+else:                    MOTOR = None
+
+log.info(f"[Prisma] Motor: {MOTOR or 'NENHUM'} | Office={OFFICE} | LibreOffice={'sim' if SOFFICE else 'não'} | HEIC={'sim' if TEM_HEIC else 'não'}")
+
+MSG_SEM_MOTOR = (
+    "Esta conversão precisa do Microsoft Office ou do LibreOffice (gratuito). "
+    "Instale o LibreOffice em https://pt-br.libreoffice.org e reinicie o Prisma."
+)
+
+
+def _converter_com_motor(app_office: str, func_office, entrada, saida, fmt_soffice: str):
+    """Usa o Office se o app estiver instalado; se falhar ou não existir, tenta o LibreOffice."""
+    if OFFICE.get(app_office):
+        try:
+            func_office()
+            if os.path.exists(saida) and os.path.getsize(saida) > 0:
+                return
+        except Exception as e:
+            if not SOFFICE:
+                raise
+            log.warning("[motor] Office (%s) falhou, tentando LibreOffice: %s", app_office, e)
+    if SOFFICE:
+        _soffice_convert(entrada, saida, fmt_soffice)
+        return
+    raise RuntimeError(MSG_SEM_MOTOR)
+
+
+def motor_disponivel(app_office: str) -> bool:
+    return bool(OFFICE.get(app_office) or SOFFICE)
 
 
 # ─── Conversões disponíveis ───────────────────────────────────
@@ -63,10 +110,29 @@ CONVERSOES = {
     "heic": ["pdf",  "png", "jpg", "webp", "docx", "pptx", "txt"]
 }
 
+def _app_necessario(origem: str, destino: str):
+    """Qual app do Office (ou LibreOffice) a conversão exige — None se for 100% Python."""
+    if origem == "docx":
+        return "word"
+    if origem in ("ppt", "pptx") or (origem == "pdf" and destino == "ppt"):
+        return "powerpoint"
+    if origem in ("csv", "xlsx", "json") and destino in ("pdf", "png", "jpg", "webp", "heic", "pptx"):
+        return "excel"
+    return None
+
+
+def conversao_disponivel(origem: str, destino: str) -> bool:
+    if "heic" in (origem, destino) and not TEM_HEIC:
+        return False
+    app = _app_necessario(origem, destino)
+    return app is None or motor_disponivel(app)
+
+
 def obter_conversoes(extensao):
+    """Destinos possíveis para a extensão, considerando os motores instalados neste PC."""
     ext = extensao.lower()
     if ext == "jpeg": ext = "jpg"
-    return CONVERSOES.get(ext, [])
+    return [d for d in CONVERSOES.get(ext, []) if conversao_disponivel(ext, d)]
 def obter_motor():               return MOTOR
 
 
@@ -177,13 +243,10 @@ def xlsx_para_csv(entrada, saida):
 # ─── XLSX → PDF ───────────────────────────────────────────────
 
 def xlsx_para_pdf(entrada, saida, orientacao="retrato"):
-    if MOTOR == "office":
-        _office_xlsx_para_pdf(entrada, saida, orientacao)
-    elif MOTOR == "libreoffice":
+    if not OFFICE["excel"] and SOFFICE:
         _preparar_xlsx_para_pdf(entrada, orientacao)
-        _soffice_convert(entrada, saida, "pdf")
-    else:
-        raise RuntimeError("Nenhum motor disponível.")
+    _converter_com_motor("excel", lambda: _office_xlsx_para_pdf(entrada, saida, orientacao),
+                         entrada, saida, "pdf")
 
 def _office_xlsx_para_pdf(entrada, saida, orientacao="retrato"):
     pythoncom.CoInitialize()
@@ -231,9 +294,7 @@ def csv_para_pdf(entrada, saida, orientacao="retrato"):
 # ─── DOCX → PDF ───────────────────────────────────────────────
 
 def docx_para_pdf(entrada, saida, orientacao="retrato"):
-    if MOTOR == "office":        _office_docx_para_pdf(entrada, saida)
-    elif MOTOR == "libreoffice": _soffice_convert(entrada, saida, "pdf")
-    else: raise RuntimeError("Nenhum motor disponível.")
+    _converter_com_motor("word", lambda: _office_docx_para_pdf(entrada, saida), entrada, saida, "pdf")
 
 def _office_docx_para_pdf(entrada, saida):
     pythoncom.CoInitialize()
@@ -255,9 +316,7 @@ def _office_docx_para_pdf(entrada, saida):
 # ─── PPT/PPTX → PDF ──────────────────────────────────────────
 
 def ppt_para_pdf(entrada, saida, orientacao="retrato"):
-    if MOTOR == "office":        _office_ppt_para_pdf(entrada, saida)
-    elif MOTOR == "libreoffice": _soffice_convert(entrada, saida, "pdf")
-    else: raise RuntimeError("Nenhum motor disponível.")
+    _converter_com_motor("powerpoint", lambda: _office_ppt_para_pdf(entrada, saida), entrada, saida, "pdf")
 
 def _office_ppt_para_pdf(entrada, saida):
     pythoncom.CoInitialize()
@@ -478,27 +537,6 @@ def pdf_para_docx(entrada, saida):
 
 
 
-# ─── PDF → PNG (primeira página) ─────────────────────────────
-
-def pdf_para_png(entrada, saida):
-    doc = fitz.open(entrada)
-    try:
-        pix = doc[0].get_pixmap(matrix=fitz.Matrix(2, 2))
-        pix.save(saida)
-    finally: doc.close()
-
-
-# ─── PDF → JPG ────────────────────────────────────────────────
-
-def pdf_para_jpg(entrada, saida):
-    doc = fitz.open(entrada)
-    try:
-        pix = doc[0].get_pixmap(matrix=fitz.Matrix(2, 2))
-        img = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB")
-        img.save(saida, "JPEG", quality=92)
-    finally: doc.close()
-
-
 # ─── PDF → PPTX (cada página = 1 slide) ──────────────────────
 
 def pdf_para_pptx(entrada: str, saida: str):
@@ -545,12 +583,8 @@ def pdf_para_ppt(entrada: str, saida: str):
     temp_pptx = os.path.join(saida_dir, f"_tmp_{uuid.uuid4().hex}.pptx")
     try:
         pdf_para_pptx(entrada, temp_pptx)
-        if MOTOR == "office":
-            _office_pptx_para_ppt(temp_pptx, saida)
-        elif MOTOR == "libreoffice":
-            _soffice_convert(temp_pptx, saida, "ppt")
-        else:
-            raise RuntimeError("Nenhum motor disponível para gerar PPT.")
+        _converter_com_motor("powerpoint", lambda: _office_pptx_para_ppt(temp_pptx, saida),
+                             temp_pptx, saida, "ppt")
     finally:
         if os.path.exists(temp_pptx):
             try: os.remove(temp_pptx)
@@ -771,7 +805,7 @@ def _pdf_para_imagem_completo(pdf_path: str, saida: str, fmt: str = "png"):
                 if fmt in ("jpg", "webp", "heic"):
                     img = Image.open(io.BytesIO(pix.tobytes("png"))).convert("RGB")
                     img_io = io.BytesIO()
-                    img.save(img_io, "JPEG" if fmt == "jpg" else fmt.upper(), quality=92)
+                    img.save(img_io, {"jpg": "JPEG", "heic": "HEIF"}.get(fmt, fmt.upper()), quality=92)
                     zipf.writestr(img_name, img_io.getvalue())
                 else:
                     zipf.writestr(img_name, pix.tobytes("png"))
@@ -955,7 +989,7 @@ def imagem_para_webp(entrada, saida):
 
 def imagem_para_heic(entrada, saida):
     img = Image.open(entrada).convert("RGB")
-    img.save(saida, "HEIC", quality=92)
+    img.save(saida, "HEIF", quality=92)  # pillow-heif registra o formato como "HEIF"
 
 def heic_para_png(entrada, saida):
     img = Image.open(entrada).convert("RGBA")
@@ -1177,6 +1211,8 @@ _ACEITA_ORIENTACAO = {("xlsx","pdf"), ("xls","pdf"), ("csv","pdf"), ("json","pdf
 def converter_arquivo(entrada, saida, origem, destino, orientacao="retrato"):
     origem  = origem.lower()
     destino = destino.lower()
+    if "heic" in (origem, destino) and not TEM_HEIC:
+        raise RuntimeError("Suporte a HEIC indisponível: instale o pacote 'pillow-heif'.")
     if not os.path.exists(entrada):
         raise FileNotFoundError(f"Arquivo não encontrado: {entrada}")
     funcao = _MAPA.get((origem, destino))

@@ -26,9 +26,15 @@ class TestAPI(unittest.TestCase):
         self.assertEqual(headers.get("X-Frame-Options"), "SAMEORIGIN")
 
     def test_paginas_principais(self):
-        for path in ["/", "/conversor", "/ferramentas-avancadas", "/modificar-arquivos", "/historico"]:
-            res = self.client.get(path, follow_redirects=True)
-            self.assertEqual(res.status_code, 200, f"Rota {path} falhou com código {res.status_code}")
+        res = self.client.get("/")
+        self.assertEqual(res.status_code, 200)
+        self.assertIn(b'id="prisma-config"', res.data)
+        # Endereços do frontend antigo levam à seção certa do app novo
+        for path, secao in [("/conversor", "converter"), ("/ferramentas-avancadas", "pdf"), ("/audio", "audio"),
+                            ("/video", "video"), ("/historico", "historico")]:
+            res = self.client.get(path)
+            self.assertEqual(res.status_code, 302, path)
+            self.assertTrue(res.headers["Location"].endswith(f"/#{secao}"), res.headers["Location"])
 
 if __name__ == "__main__":
     unittest.main()

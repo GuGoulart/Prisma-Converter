@@ -12,29 +12,32 @@ Ferramentas:
   GET  /download/<nome> — Download do arquivo processado
 """
 import os
+import re
 import uuid
-import time
 import logging
+import threading
 
-from flask import Blueprint, request, jsonify, send_file, after_this_request, session
+from flask import Blueprint, request, jsonify, send_file, session
 from werkzeug.utils import secure_filename
 
 from core.security import (
-    validar_csrf, validar_extensao_audio, obter_extensao, rate_limit_required
+    validar_csrf, validar_extensao_audio, obter_extensao, rate_limit_required,
+    midia_parece_segura, caminho_dentro_de
 )
 from core.audio_processor import (
     converter_audio, cortar_audio, parse_tempo,
     juntar_audios, ajustar_volume, alterar_velocidade,
     inverter_audio, transcrever_audio, obter_duracao, formatar_duracao,
-    FORMATOS_SUPORTADOS, BITRATES_SUPORTADOS, VELOCIDADE_MIN, VELOCIDADE_MAX
+    FORMATOS_SUPORTADOS, BITRATES_SUPORTADOS, VELOCIDADE_MIN, VELOCIDADE_MAX, DB_OPCOES_VALIDAS
 )
 from core.utils import (
-    gerar_nome_unico, formatar_tamanho,
+    formatar_tamanho,
     caminho_upload, caminho_download, erro_seguro,
-    registrar_saida_historico,
-    UPLOAD_FOLDER, DOWNLOAD_FOLDER
+    registrar_saida_historico, caminho_do_job,
+    DOWNLOAD_FOLDER
 )
 from core.storage import storage
+from core.tasks import job_store
 
 log = logging.getLogger(__name__)
 audio_bp = Blueprint("audio", __name__)
@@ -69,8 +72,17 @@ def _salvar_upload(arquivo_flask, prefixo: str = "") -> tuple[str, str, str]:
     nome_salvo = f"{prefixo}{uuid.uuid4().hex}.{ext}"
     caminho = caminho_upload(nome_salvo)
     arquivo_flask.save(caminho)
+    if not midia_parece_segura(caminho):
+        os.remove(caminho)
+        raise ValueError("O arquivo enviado não parece ser um áudio válido.")
     log.info(f"[upload] {nome_original} -> {caminho} ({formatar_tamanho(tam)})")
     return caminho, nome_original, ext
+
+
+def _ext_saida_efeito(ext_in: str) -> str:
+    """Formato de saída para efeitos (volume, velocidade, inverter, corte recodificado):
+    mantém o original quando o FFmpeg consegue gravar nele, senão usa MP3."""
+    return ext_in if ext_in in FORMATOS_SUPORTADOS else "mp3"
 
 
 def _resposta_sucesso(caminho_saida: str, nome_download: str, job_id: str = None) -> dict:
@@ -89,58 +101,49 @@ def _resposta_sucesso(caminho_saida: str, nome_download: str, job_id: str = None
 
 # ─── ROTA: Download ──────────────────────────────────────────────────────────
 
+_RE_NOME_DOWNLOAD = re.compile(r"^[a-f0-9]{32}_[\w.\- ]{1,200}$")
+
+
 @audio_bp.route("/download/<nome_arquivo>")
 def download_arquivo(nome_arquivo: str):
-    """Serve o arquivo processado para download respeitando a política de retenção."""
-    nome_seguro = secure_filename(nome_arquivo)
-    caminho = caminho_download(nome_seguro)
-
-    if not os.path.exists(caminho):
-        caminho_direto = os.path.join(DOWNLOAD_FOLDER, nome_arquivo)
-        if os.path.exists(caminho_direto):
-            caminho = caminho_direto
-        else:
-            prefixo = nome_arquivo.split('_')[0] if '_' in nome_arquivo else nome_arquivo
-            for f in os.listdir(DOWNLOAD_FOLDER):
-                if f == nome_arquivo or f.startswith(prefixo):
-                    caminho = os.path.join(DOWNLOAD_FOLDER, f)
-                    break
-
-    if not os.path.exists(caminho):
-        log.warning(f"[download] Arquivo não encontrado: {nome_arquivo} (caminho: {caminho})")
+    """
+    Serve um arquivo processado. Regras de segurança:
+      - o nome precisa ter o formato <uuid>_<nome> gerado pelo próprio app;
+      - o arquivo precisa estar no histórico DESTA sessão;
+      - o caminho real é resolvido pelo job_store e precisa estar dentro de downloads/.
+    """
+    if not _RE_NOME_DOWNLOAD.match(nome_arquivo):
         return jsonify({"erro": "Arquivo não encontrado ou expirado."}), 404
 
-    caminho_final = caminho
-
-    # Verifica se a política é 'instant' para apagar após o download
     historico = session.get("historico", [])
-    item_hist = None
-    for h in historico:
-        if h.get("nome") == nome_arquivo or (h.get("caminho_saida") and os.path.basename(h["caminho_saida"]) == nome_arquivo):
-            item_hist = h
-            break
+    item_hist = next((h for h in historico if h.get("nome") == nome_arquivo), None)
+    caminho = caminho_do_job(item_hist.get("job_id")) if item_hist else None
+    if not caminho or not caminho_dentro_de(caminho, DOWNLOAD_FOLDER) or not os.path.isfile(caminho):
+        return jsonify({"erro": "Arquivo não encontrado ou expirado."}), 404
 
-    politica = item_hist.get("autodestruicao") if item_hist else session.get("prisma_retention_policy", "15min")
+    politica = item_hist.get("autodestruicao", "15min")
+    nome_amigavel = nome_arquivo.split("_", 1)[1] if "_" in nome_arquivo else nome_arquivo
+    resp = send_file(caminho, as_attachment=True, download_name=nome_amigavel)
+    resp.headers["Cache-Control"] = "no-store"
+
     if politica == "instant":
-        if item_hist:
-            item_hist["apagado"] = True
-            session.modified = True
+        item_hist["apagado"] = True
+        session.modified = True
+        modo_seguro = session.get("prisma_secure_wipe", True)
+        job_id = item_hist.get("job_id")
 
-        @after_this_request
-        def remover_apos_download(response):
-            try:
-                time.sleep(2)
-                storage.remover(caminho_final, modo_seguro=session.get("prisma_secure_wipe", True))
-                log.info(f"[download] Removido com Zero-Fill após download único: {caminho_final}")
-            except Exception as e:
-                log.warning(f"[download] Erro ao remover {caminho_final}: {e}")
-            return response
+        def _agendar_remocao():
+            # Só apaga depois que a resposta terminou de ser enviada (call_on_close),
+            # com pequena folga para prévias (<img>) e o download automático do navegador.
+            def _remover():
+                storage.remover(caminho, modo_seguro=modo_seguro)
+                job_store.remover(job_id)
+                log.info("[download] Arquivo de download único removido: %s", os.path.basename(caminho))
+            threading.Timer(30, _remover).start()
 
-    return send_file(
-        caminho_final,
-        as_attachment=True,
-        download_name=secure_filename(nome_arquivo),
-    )
+        resp.call_on_close(_agendar_remocao)
+
+    return resp
 
 
 # ─── ROTA: Duração ───────────────────────────────────────────────────────────
@@ -254,7 +257,7 @@ def api_cortar():
             return jsonify({"erro": "O tempo final deve ser maior que o tempo inicial."}), 400
 
         nome_base = os.path.splitext(nome_orig)[0]
-        nome_dl = f"{nome_base}_cortado.{ext_in}"
+        nome_dl = f"{nome_base}_cortado.{_ext_saida_efeito(ext_in)}"
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 
@@ -362,10 +365,18 @@ def api_volume():
         sz_orig = os.path.getsize(caminho_in)
 
         ajuste = request.form.get("ajuste", "+6").strip()
+        if ajuste not in DB_OPCOES_VALIDAS:
+            try:
+                ganho = float(ajuste)
+            except ValueError:
+                ganho = None
+            if ganho is None or not -30 <= ganho <= 30:
+                return jsonify({"erro": "Ajuste de volume inválido (use de -30 a +30 dB)."}), 400
+            ajuste = f"{ganho:+g}"
 
         nome_base = os.path.splitext(nome_orig)[0]
         sufixo = "norm" if ajuste == "normalizar" else ajuste.replace("+", "mais").replace("-", "menos") + "dB"
-        nome_dl = f"{nome_base}_{sufixo}.{ext_in}"
+        nome_dl = f"{nome_base}_{sufixo}.{_ext_saida_efeito(ext_in)}"
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 
@@ -422,7 +433,7 @@ def api_velocidade():
 
         nome_base = os.path.splitext(nome_orig)[0]
         fator_str = f"{fator:.1f}x".replace(".", "_")
-        nome_dl = f"{nome_base}_{fator_str}.{ext_in}"
+        nome_dl = f"{nome_base}_{fator_str}.{_ext_saida_efeito(ext_in)}"
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 
@@ -470,7 +481,7 @@ def api_inverter():
         sz_orig = os.path.getsize(caminho_in)
 
         nome_base = os.path.splitext(nome_orig)[0]
-        nome_dl = f"{nome_base}_reversed.{ext_in}"
+        nome_dl = f"{nome_base}_reversed.{_ext_saida_efeito(ext_in)}"
         nome_disco = f"{uuid.uuid4().hex}_{secure_filename(nome_dl)}"
         caminho_out = caminho_download(nome_disco)
 

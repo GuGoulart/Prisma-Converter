@@ -64,7 +64,6 @@ A diferencia de los servicios en línea tradicionales, Prisma funciona **100% de
 ### 🎨 Diseño Moderno y Personalización
 * **Temas Personalizables:** Modo Oscuro y Modo Claro con **10 colores simétricos** en pares.
 * **Barra Lateral Unificada:** Acceso directo a las 6 secciones (Inicio, Conversor, Herramientas Avanzadas, Audio, Video e Historial).
-* **Internacionalización (i18n):** Soporte nativo para Español, Portugués e Inglés.
 
 ---
 
@@ -121,7 +120,7 @@ Prisma-Converter/
 │   └── utils.py                # Utilidades de sistema y gestión de ficheros
 ├── routes/                     # Blueprints organizados por área
 │   ├── views.py                # Vistas principales (Inicio, Conversor, Avanzadas)
-│   ├── views_audio.py          # Vistas de Audio y Video
+│   ├── app.html (frontend)          # Vistas de Audio y Video
 │   ├── converter.py            # Endpoints de la API de conversión
 │   ├── pdf.py                  # Endpoints de la API de PDFs
 │   ├── audio.py                # Endpoints de la API de Audio
@@ -130,10 +129,6 @@ Prisma-Converter/
 │   ├── tools.py                # Código QR y Paleta de Colores
 │   └── history.py              # Historial de sesión local
 ├── static/                     # CSS, JavaScript y recursos gráficos
-│   ├── css/                    # Estilos modulares (vars, layout, components)
-│   ├── audio/                  # Estilos y scripts de audio y video
-│   ├── theme_customizer.js     # Personalizador de temas (10 pares simétricos)
-│   ├── i18n.js                 # Diccionario de traducción (ES / PT / EN)
 │   └── logo.ico                # Icono de la aplicación
 ├── templates/                  # Vistas HTML responsivas y modales
 └── scripts/                    # Scripts de automatización en Windows

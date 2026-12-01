@@ -11,7 +11,7 @@ import logging
 import yt_dlp
 from werkzeug.utils import secure_filename
 
-from core.utils import caminho_download, formatar_tamanho
+from core.utils import caminho_download, formatar_tamanho, DOWNLOAD_FOLDER
 
 
 log = logging.getLogger(__name__)
@@ -42,6 +42,27 @@ def _limpar_progresso_antigo():
             del _PROGRESS_STORE[k]
 
 
+def _url_publica(url: str) -> bool:
+    """Aceita só http(s) para hosts públicos — bloqueia localhost e IPs de rede interna (SSRF)."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+    try:
+        p = urlparse((url or "").strip())
+        if p.scheme not in ("http", "https") or not p.hostname:
+            return False
+        host = p.hostname.lower()
+        if host in ("localhost",) or host.endswith((".local", ".localhost", ".internal")):
+            return False
+        for info in socket.getaddrinfo(host, None):
+            ip = ipaddress.ip_address(info[4][0])
+            if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+                return False
+        return True
+    except (ValueError, OSError):
+        return False
+
+
 def baixar_video_por_link(
     url: str,
     formato_saida: str = "mp4",
@@ -53,8 +74,8 @@ def baixar_video_por_link(
     e transmite progresso em tempo real via task_id.
     Retorna (sucesso, mensagem_erro, caminho_saida, nome_original_ou_titulo).
     """
-    if not url or not url.startswith(("http://", "https://")):
-        return False, "Informe uma URL válida (ex: https://youtube.com/watch?...)", "", ""
+    if not _url_publica(url):
+        return False, "Informe uma URL pública válida (ex: https://youtube.com/watch?...)", "", ""
 
     _limpar_progresso_antigo()
 
@@ -63,7 +84,7 @@ def baixar_video_por_link(
         formato_saida = "mp4"
 
     id_unico = uuid.uuid4().hex
-    template_saida = os.path.join("downloads", f"{id_unico}_%(title)s.%(ext)s")
+    template_saida = os.path.join(DOWNLOAD_FOLDER, f"{id_unico}_%(title)s.%(ext)s")
 
     def progress_hook(d):
         if not task_id:
@@ -109,7 +130,6 @@ def baixar_video_por_link(
         'no_warnings': True,
         'overwrites': True,
         'progress_hooks': [progress_hook],
-        'nocheckcertificate': True,
         'socket_timeout': 30,
         'retries': 10,
         'fragment_retries': 10,
@@ -167,13 +187,13 @@ def baixar_video_por_link(
             titulo = info.get('title', 'video_baixado')
             
             arquivo_gerado = None
-            for nome_arq in os.listdir("downloads"):
+            for nome_arq in os.listdir(DOWNLOAD_FOLDER):
                 if nome_arq.startswith(id_unico):
-                    caminho_bruto = os.path.join("downloads", nome_arq)
+                    caminho_bruto = os.path.join(DOWNLOAD_FOLDER, nome_arq)
                     ext = nome_arq.rsplit('.', 1)[-1].lower() if '.' in nome_arq else formato_saida
                     nome_limpo_base = secure_filename(titulo) or "media_baixada"
                     novo_nome = f"{id_unico}_{nome_limpo_base}.{ext}"
-                    novo_caminho = os.path.join("downloads", novo_nome)
+                    novo_caminho = os.path.join(DOWNLOAD_FOLDER, novo_nome)
                     try:
                         if caminho_bruto != novo_caminho:
                             if os.path.exists(novo_caminho):

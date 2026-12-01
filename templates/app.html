@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prisma Converter</title>
+<meta name="description" content="Converta, edite e proteja PDFs, planilhas, imagens, áudio e vídeo sem enviar nada para a internet.">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<meta name="theme-color" content="#0032A8">
+<link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/app/app.css?v={{ versao }}">
+<script id="prisma-config" type="application/json">{{ config | tojson }}</script>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <a class="brand" href="#inicio" aria-label="Prisma, início">
+      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 36 34H4z" fill="#FC3B7F"/><path d="M20 4 36 34H20z" fill="#FEF1CF" opacity=".9"/><path d="M20 4 28 34H20z" fill="#0032A8" opacity=".55"/></svg>
+      Prisma
+    </a>
+    <nav class="nav" id="nav" aria-label="Seções"></nav>
+    <div class="navtrack" id="navtrack" aria-hidden="true"><i></i></div>
+    <div class="side-foot">
+      <p class="local">{% if config.modo == 'web' %}Tudo roda no seu navegador. Nenhum arquivo sai do aparelho.{% else %}Tudo roda no seu computador. Nenhum arquivo sai da máquina.{% endif %}</p>
+    </div>
+  </aside>
+  <main id="view" tabindex="-1"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="/static/app/app.js?v={{ versao }}"></script>
+</body>
+</html>

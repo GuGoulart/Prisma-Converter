@@ -5,9 +5,14 @@ import uuid
 import logging
 import zipfile
 from flask import Blueprint, jsonify, request, session, send_file
-from core.security import validar_csrf, csrf_required
+from core.security import csrf_required, caminho_dentro_de
 from core.storage import storage
 from core.tasks import job_store
+from core.utils import caminho_do_job, DOWNLOAD_FOLDER
+
+
+def _arquivo_valido(caminho):
+    return bool(caminho) and caminho_dentro_de(caminho, DOWNLOAD_FOLDER) and storage.existe(caminho)
 
 log = logging.getLogger(__name__)
 history_bp = Blueprint("history", __name__)
@@ -37,8 +42,8 @@ def api_restaurar_historico(job_id):
     if politica not in ("5min", "15min"):
         return jsonify({"erro": "Este modo de autodestruição não permite restauração."}), 400
 
-    caminho = item.get("caminho_saida")
-    if caminho and not storage.existe(caminho):
+    caminho = caminho_do_job(job_id)
+    if not _arquivo_valido(caminho):
         return jsonify({"erro": "O arquivo físico expirarou permanentemente e não pôde ser recuperado."}), 410
 
     agora = time.time()
@@ -135,38 +140,36 @@ def api_historico_zip_todos():
     for item in historico:
         if item.get("apagado") or item.get("autodestruicao") == "instant":
             continue
-        caminho = item.get("caminho_saida")
-        if not caminho or not storage.existe(caminho):
-            job_id = item.get("job_id")
-            if job_id:
-                job = job_store.get(job_id)
-                if job and job.get("caminho_saida") and storage.existe(job["caminho_saida"]):
-                    caminho = job["caminho_saida"]
-        if caminho and storage.existe(caminho):
-            nome_download = item.get("nome", os.path.basename(caminho))
-            arquivos_para_zip.append((caminho, nome_download))
+        caminho = caminho_do_job(item.get("job_id"))
+        if _arquivo_valido(caminho):
+            nome = item.get("nome", os.path.basename(caminho))
+            nome = nome.split("_", 1)[1] if re.match(r"^[a-f0-9]{32}_", nome) else nome
+            arquivos_para_zip.append((caminho, nome))
 
     if not arquivos_para_zip:
         return jsonify({"erro": "Nenhum arquivo ativo disponível para download em lote."}), 404
 
-    download_folder = "downloads"
-    zip_filename = f"prisma_batch_{uuid.uuid4().hex[:8]}.zip"
-    zip_path = os.path.join(download_folder, zip_filename)
-
+    zip_path = os.path.join(DOWNLOAD_FOLDER, f"prisma_batch_{uuid.uuid4().hex}.zip")
+    usados = set()
     with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
         for caminho, nome in arquivos_para_zip:
+            base, ext = os.path.splitext(nome)
+            n, final = 1, nome
+            while final in usados:  # evita nomes duplicados dentro do ZIP
+                n += 1
+                final = f"{base} ({n}){ext}"
+            usados.add(final)
             try:
-                if os.path.exists(caminho):
-                    zf.write(caminho, arcname=nome)
-                else:
-                    zf.writestr(nome, storage.ler(caminho))
+                zf.write(caminho, arcname=final)
             except Exception as e:
-                log.warning("[zip-todos] Erro ao adicionar %s: %s", caminho, e)
+                log.warning("[zip-todos] Erro ao adicionar %s: %s", os.path.basename(caminho), e)
 
     if not os.path.exists(zip_path) or os.path.getsize(zip_path) == 0:
         return jsonify({"erro": "Falha ao gerar o arquivo de lote ZIP."}), 500
 
-    return send_file(zip_path, as_attachment=True, download_name="prisma_lote_arquivos.zip")
+    resp = send_file(zip_path, as_attachment=True, download_name="prisma_lote_arquivos.zip")
+    resp.call_on_close(lambda: storage.remover(zip_path, modo_seguro=False))
+    return resp
 
 
 @history_bp.route("/api/historico/destruir-tudo", methods=["POST"])
@@ -177,16 +180,12 @@ def api_historico_destruir_tudo():
     modo_seguro = session.get("prisma_secure_wipe", True)
 
     for item in historico:
-        caminho = item.get("caminho_saida")
         job_id = item.get("job_id")
-
+        caminho = caminho_do_job(job_id)
         if job_id:
-            job = job_store.get(job_id)
-            if job and job.get("caminho_saida"):
-                caminho = job["caminho_saida"]
             job_store.remover(job_id)
 
-        if caminho:
+        if _arquivo_valido(caminho):
             try:
                 storage.remover(caminho, modo_seguro=modo_seguro)
             except Exception:

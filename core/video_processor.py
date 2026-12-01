@@ -49,18 +49,18 @@ def obter_duracao_video(caminho: str) -> float:
 
 def converter_mp4_para_mp3(caminho_in: str, caminho_out: str, bitrate: str = "192k") -> tuple[bool, str]:
     """
-    Extrai a faixa de áudio de um vídeo e salva em formato MP3.
+    Extrai a faixa de áudio de um vídeo. O formato vem da extensão de caminho_out (.mp3 ou .wav).
     """
     if bitrate not in BITRATES_MP3:
         bitrate = "192k"
+    codec = ["-acodec", "pcm_s16le"] if caminho_out.lower().endswith(".wav") else ["-acodec", "libmp3lame", "-b:a", bitrate]
 
     try:
         cmd = [
             "ffmpeg", "-y",
             "-i", caminho_in,
             "-vn",
-            "-acodec", "libmp3lame",
-            "-b:a", bitrate,
+            *codec,
             caminho_out
         ]
         log.info(f"[mp4_to_mp3] Executando: {' '.join(cmd)}")
@@ -124,7 +124,7 @@ def converter_mp4_para_gif(
         return False, str(e)
 
 
-def converter_formato_video(caminho_in: str, caminho_out: str, formato_saida: str = "mp4") -> tuple[bool, str]:
+def converter_formato_video(caminho_in: str, caminho_out: str, formato_saida: str = "mp4", resolucao: int | None = None) -> tuple[bool, str]:
     """Converte um vídeo para outro formato (mp4, webm, mov, avi, mkv)."""
     formato_saida = formato_saida.lower().strip()
     if formato_saida not in FORMATOS_VIDEO_SUPORTADOS:
@@ -137,8 +137,9 @@ def converter_formato_video(caminho_in: str, caminho_out: str, formato_saida: st
     else:
         codec_args = ["-c:v", "libx264", "-preset", "fast", "-crf", "23", "-c:a", "aac"]
 
+    escala = ["-vf", f"scale=-2:'min(ih,{int(resolucao)})'"] if resolucao in (480, 720, 1080) else []
     try:
-        cmd = ["ffmpeg", "-y", "-i", caminho_in, *codec_args, caminho_out]
+        cmd = ["ffmpeg", "-y", "-i", caminho_in, *escala, *codec_args, caminho_out]
         log.info(f"[converter_formato_video] Executando: {' '.join(cmd)}")
         res = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
 
@@ -150,10 +151,18 @@ def converter_formato_video(caminho_in: str, caminho_out: str, formato_saida: st
         return False, str(e)
 
 
-def compressor_video(caminho_in: str, caminho_out: str, nivel: str = "medio") -> tuple[bool, str]:
-    """Reduz o tamanho do vídeo (whatsapp: ~70%, medio: ~50%, leve: ~30%)."""
+def crf_da_qualidade(qualidade: float) -> int:
+    """Qualidade 10–100% → CRF do x264 (40 = bem comprimido … 18 = quase sem perda)."""
+    q = max(10.0, min(100.0, float(qualidade)))
+    return round(40 - (q - 10) * 22 / 90)
+
+
+def compressor_video(caminho_in: str, caminho_out: str, nivel: str = "medio", qualidade: float | None = None) -> tuple[bool, str]:
+    """Reduz o tamanho do vídeo. Use `qualidade` (10–100) ou um nível pronto (whatsapp, medio, leve)."""
     nivel = nivel.lower().strip()
-    if nivel == "whatsapp":
+    if qualidade is not None:
+        args = ["-c:v", "libx264", "-crf", str(crf_da_qualidade(qualidade)), "-preset", "faster", "-c:a", "aac", "-b:a", "128k"]
+    elif nivel == "whatsapp":
         args = ["-vf", "scale='min(720,iw)':-2", "-c:v", "libx264", "-crf", "28", "-preset", "faster", "-c:a", "aac", "-b:a", "96k"]
     elif nivel == "medio":
         args = ["-c:v", "libx264", "-crf", "26", "-preset", "faster", "-c:a", "aac", "-b:a", "128k"]

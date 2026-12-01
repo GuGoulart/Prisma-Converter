@@ -64,7 +64,6 @@ Unlike conventional online services, Prisma runs **100% locally on your machine*
 ### 🎨 Modern Design & Customization
 * **Custom Themes:** Dark and Light mode with **10 symmetrical pairs of accent colors**.
 * **Unified Sidebar:** Direct navigation across all 6 sections (Home, Converter, Advanced Tools, Audio, Video, and History).
-* **Internationalization (i18n):** Native support for English, Portuguese, and Spanish.
 
 ---
 
@@ -121,7 +120,7 @@ Prisma-Converter/
 │   └── utils.py                # System and file helper utilities
 ├── routes/                     # Context-specific Flask Blueprints
 │   ├── views.py                # Main views (Home, Converter, Advanced)
-│   ├── views_audio.py          # Audio and Video views
+│   ├── app.html (frontend)          # Audio and Video views
 │   ├── converter.py            # Conversion API routes
 │   ├── pdf.py                  # PDF API routes
 │   ├── audio.py                # Audio API routes
@@ -130,10 +129,6 @@ Prisma-Converter/
 │   ├── tools.py                # QR Code and Palette tools
 │   └── history.py              # Local session history
 ├── static/                     # CSS, JavaScript, and graphical assets
-│   ├── css/                    # Modular stylesheets (vars, layout, components)
-│   ├── audio/                  # Dedicated audio/video styles and scripts
-│   ├── theme_customizer.js     # Color theme customizer (10 pairs)
-│   ├── i18n.js                 # Translations dictionary (EN / PT / ES)
 │   └── logo.ico                # Desktop application icon
 ├── templates/                  # Responsive HTML templates & modals
 └── scripts/                    # Windows desktop automation scripts

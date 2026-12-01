@@ -3,8 +3,7 @@ import re
 import uuid
 import shutil
 import logging
-from flask import Blueprint, request, render_template, send_file, jsonify
-from werkzeug.utils import secure_filename
+from flask import Blueprint, request, send_file, jsonify
 
 from core.security import rate_limit_required, validar_csrf
 from core.file_tools import (
@@ -14,7 +13,7 @@ from core.file_tools import (
 from core.converter import mesclar_planilhas
 from core.utils import (
     criar_pasta, pasta_path, limpar_pasta_upload,
-    erro_seguro, registrar_saida_historico, DOWNLOAD_FOLDER
+    erro_seguro, erro_json, registrar_saida_historico, nome_upload_seguro, DOWNLOAD_FOLDER
 )
 
 log = logging.getLogger(__name__)
@@ -25,12 +24,12 @@ file_tools_bp = Blueprint("file_tools", __name__)
 @rate_limit_required
 def api_comprimir_arquivos():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     arquivos = request.files.getlist("arquivos")
     formato = request.form.get("formato", "zip")
     if not arquivos or len(arquivos) < 1:
-        return "Selecione pelo menos 1 arquivo", 400
+        return erro_json("Selecione pelo menos 1 arquivo", 400)
     if formato not in ("zip", "tar.gz"):
         formato = "zip"
 
@@ -39,7 +38,7 @@ def api_comprimir_arquivos():
     caminhos = []
 
     for f in arquivos:
-        nome_seguro = secure_filename(f.filename)
+        nome_seguro = nome_upload_seguro(f.filename, pp)
         caminho = os.path.join(pp, nome_seguro)
         f.save(caminho)
         caminhos.append(caminho)
@@ -55,28 +54,28 @@ def api_comprimir_arquivos():
         return resp
     except Exception as e:
         log.warning(f"api_comprimir_arquivos error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @file_tools_bp.route("/api/file/zip-senha", methods=["POST"])
 @rate_limit_required
 def api_zip_senha():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     arquivos = request.files.getlist("arquivos")
     senha = request.form.get("senha", "")
     if not arquivos or len(arquivos) < 1:
-        return "Selecione pelo menos 1 arquivo", 400
+        return erro_json("Selecione pelo menos 1 arquivo", 400)
     if not senha:
-        return "A senha é obrigatória", 400
+        return erro_json("A senha é obrigatória", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
     caminhos = []
 
     for f in arquivos:
-        nome_seguro = secure_filename(f.filename)
+        nome_seguro = nome_upload_seguro(f.filename, pp)
         caminho = os.path.join(pp, nome_seguro)
         f.save(caminho)
         caminhos.append(caminho)
@@ -91,23 +90,23 @@ def api_zip_senha():
         return resp
     except Exception as e:
         log.warning(f"api_zip_senha error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @file_tools_bp.route("/api/file/criptografar", methods=["POST"])
 @rate_limit_required
 def api_criptografar():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
     senha = request.form.get("senha", "")
-    if not f: return "Selecione um arquivo", 400
-    if not senha: return "A senha é obrigatória", 400
+    if not f: return erro_json("Selecione um arquivo", 400)
+    if not senha: return erro_json("A senha é obrigatória", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    nome_seguro = secure_filename(f.filename)
+    nome_seguro = nome_upload_seguro(f.filename, pp)
     entrada = os.path.join(pp, nome_seguro)
     f.save(entrada)
 
@@ -122,23 +121,23 @@ def api_criptografar():
         return resp
     except Exception as e:
         log.warning(f"api_criptografar error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @file_tools_bp.route("/api/file/descriptografar", methods=["POST"])
 @rate_limit_required
 def api_descriptografar():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
     senha = request.form.get("senha", "")
-    if not f: return "Selecione um arquivo", 400
-    if not senha: return "A senha é obrigatória", 400
+    if not f: return erro_json("Selecione um arquivo", 400)
+    if not senha: return erro_json("A senha é obrigatória", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    nome_seguro = secure_filename(f.filename)
+    nome_seguro = nome_upload_seguro(f.filename, pp)
     entrada = os.path.join(pp, nome_seguro)
     f.save(entrada)
 
@@ -159,21 +158,21 @@ def api_descriptografar():
         return resp
     except Exception as e:
         log.warning(f"api_descriptografar error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @file_tools_bp.route("/api/file/hash", methods=["POST"])
 @rate_limit_required
 def api_calcular_hash():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return jsonify({"erro": "Token inválido."}), 403
+        return erro_json("Token inválido.", 403)
 
     f = request.files.get("arquivo")
-    if not f: return jsonify({"erro": "Selecione um arquivo"}), 400
+    if not f: return erro_json("Selecione um arquivo", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     try:
@@ -182,7 +181,7 @@ def api_calcular_hash():
         return jsonify(hashes)
     except Exception as e:
         log.warning(f"api_calcular_hash error: {e}")
-        return jsonify({"erro": erro_seguro(e)}), 400
+        return erro_json(erro_seguro(e), 400)
     finally:
         shutil.rmtree(pp, ignore_errors=True)
 
@@ -191,7 +190,7 @@ def api_calcular_hash():
 @rate_limit_required
 def api_renomear_lote():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     arquivos = request.files.getlist("arquivos")
     padrao_raw = request.form.get("padrao", "arquivo_{n}")
@@ -199,21 +198,25 @@ def api_renomear_lote():
     if len(padrao) > 100:
         padrao = padrao[:100]
     if not arquivos or len(arquivos) < 1:
-        return "Selecione pelo menos 1 arquivo", 400
+        return erro_json("Selecione pelo menos 1 arquivo", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
     caminhos = []
 
     for f in arquivos:
-        nome_seguro = secure_filename(f.filename)
+        nome_seguro = nome_upload_seguro(f.filename, pp)
         caminho = os.path.join(pp, nome_seguro)
         f.save(caminho)
         caminhos.append(caminho)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Renomeados.zip")
     try:
-        renomear_em_lote(caminhos, padrao, saida)
+        try:
+            inicio = max(0, min(int(request.form.get("inicio", "1")), 1_000_000))
+        except ValueError:
+            inicio = 1
+        renomear_em_lote(caminhos, padrao, saida, inicio)
         registrar_saida_historico(saida, "Prisma_Renomeados.zip", "FILE", "ZIP", pasta_uid=uid)
         limpar_pasta_upload(pp)
         resp = send_file(saida, as_attachment=True, download_name="Prisma_Renomeados.zip")
@@ -221,26 +224,28 @@ def api_renomear_lote():
         return resp
     except Exception as e:
         log.warning(f"api_renomear_lote error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @file_tools_bp.route("/api/data/mesclar-planilhas", methods=["POST"])
 @rate_limit_required
 def api_mesclar_planilhas():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     arquivos = request.files.getlist("arquivos")
-    formato = request.form.get("formato", "xlsx")
+    formato = (request.form.get("formato") or "xlsx").strip().lower()
+    if formato not in ("xlsx", "csv", "json"):
+        formato = "xlsx"
     if not arquivos or len(arquivos) < 2:
-        return "Selecione pelo menos 2 arquivos", 400
+        return erro_json("Selecione pelo menos 2 arquivos", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
     caminhos = []
 
     for f in arquivos:
-        nome_seguro = secure_filename(f.filename)
+        nome_seguro = nome_upload_seguro(f.filename, pp)
         caminho = os.path.join(pp, nome_seguro)
         f.save(caminho)
         caminhos.append(caminho)
@@ -255,4 +260,4 @@ def api_mesclar_planilhas():
         return resp
     except Exception as e:
         log.warning(f"api_mesclar_planilhas error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)

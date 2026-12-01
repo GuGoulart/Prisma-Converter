@@ -1,8 +1,7 @@
 import os
 import uuid
 import logging
-from flask import Blueprint, request, render_template, send_file
-from werkzeug.utils import secure_filename
+from flask import Blueprint, request, send_file
 
 from core.security import rate_limit_required, validar_csrf
 from core.pdf_tools import (
@@ -11,7 +10,7 @@ from core.pdf_tools import (
 )
 from core.utils import (
     criar_pasta, pasta_path, limpar_pasta_upload,
-    erro_seguro, registrar_saida_historico, DOWNLOAD_FOLDER
+    erro_seguro, erro_json, registrar_saida_historico, nome_upload_seguro, DOWNLOAD_FOLDER
 )
 
 log = logging.getLogger(__name__)
@@ -22,18 +21,18 @@ pdf_bp = Blueprint("pdf", __name__)
 @rate_limit_required
 def api_mesclar():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     arquivos = request.files.getlist("arquivos")
     if not arquivos or len(arquivos) < 2:
-        return "Selecione pelo menos 2 arquivos", 400
+        return erro_json("Selecione pelo menos 2 arquivos", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
     caminhos = []
 
     for f in arquivos:
-        nome_seguro = secure_filename(f.filename)
+        nome_seguro = nome_upload_seguro(f.filename, pp)
         caminho = os.path.join(pp, nome_seguro)
         f.save(caminho)
         caminhos.append(caminho)
@@ -48,24 +47,24 @@ def api_mesclar():
         return resp
     except Exception as e:
         log.warning(f"api_mesclar error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @pdf_bp.route("/api/pdf/dividir", methods=["POST"])
 @rate_limit_required
 def api_dividir():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
-    if not f: return "Selecione um arquivo", 400
+    if not f: return erro_json("Selecione um arquivo", 400)
 
     modo = request.form.get("modo", "individual")
     parametro = request.form.get("parametro", "")
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Dividido.zip")
@@ -78,22 +77,22 @@ def api_dividir():
         return resp
     except Exception as e:
         log.warning(f"api_dividir error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @pdf_bp.route("/api/pdf/proteger", methods=["POST"])
 @rate_limit_required
 def api_proteger():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
     senha = request.form.get("senha")
-    if not f or not senha: return "Arquivo e senha são obrigatórios", 400
+    if not f or not senha: return erro_json("Arquivo e senha são obrigatórios", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Protegido.pdf")
@@ -106,22 +105,22 @@ def api_proteger():
         return resp
     except Exception as e:
         log.warning(f"api_proteger error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @pdf_bp.route("/api/pdf/desproteger", methods=["POST"])
 @rate_limit_required
 def api_desproteger():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
     senha = request.form.get("senha")
-    if not f or not senha: return "Arquivo e senha são obrigatórios", 400
+    if not f or not senha: return erro_json("Arquivo e senha são obrigatórios", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Desprotegido.pdf")
@@ -134,22 +133,22 @@ def api_desproteger():
         return resp
     except Exception as e:
         log.warning(f"api_desproteger error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @pdf_bp.route("/api/pdf/comprimir", methods=["POST"])
 @rate_limit_required
 def api_comprimir():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
     nivel = request.form.get("nivel", "media")
-    if not f: return "Selecione um arquivo", 400
+    if not f: return erro_json("Selecione um arquivo", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Comprimido.pdf")
@@ -163,27 +162,31 @@ def api_comprimir():
         return resp
     except Exception as e:
         log.warning(f"api_comprimir error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @pdf_bp.route("/api/pdf/marca-dagua", methods=["POST"])
 @rate_limit_required
 def api_marca_dagua():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
     texto = request.form.get("texto")
-    if not f or not texto: return "Arquivo e texto são obrigatórios", 400
+    if not f or not texto: return erro_json("Arquivo e texto são obrigatórios", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Marcado.pdf")
     try:
-        adicionar_marca_dagua(entrada, texto, saida)
+        try:
+            opacidade = float(request.form.get("opacidade", "0.3"))
+        except ValueError:
+            opacidade = 0.3
+        adicionar_marca_dagua(entrada, texto, saida, opacidade)
         registrar_saida_historico(saida, "Prisma_Marcado.pdf", "PDF", "PDF", pasta_uid=uid)
         limpar_pasta_upload(pp)
         resp = send_file(saida, as_attachment=True, download_name="Prisma_Marcado.pdf")
@@ -191,21 +194,21 @@ def api_marca_dagua():
         return resp
     except Exception as e:
         log.warning(f"api_marca_dagua error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @pdf_bp.route("/api/pdf/extrair-imagens", methods=["POST"])
 @rate_limit_required
 def api_extrair_imagens():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
-    if not f: return "Selecione um arquivo", 400
+    if not f: return erro_json("Selecione um arquivo", 400)
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Imagens_PDF.zip")
@@ -218,24 +221,24 @@ def api_extrair_imagens():
         return resp
     except Exception as e:
         log.warning(f"api_extrair_imagens error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)
 
 
 @pdf_bp.route("/api/pdf/manipular-paginas", methods=["POST"])
 @rate_limit_required
 def api_manipular_paginas():
     if not validar_csrf(request.form.get('csrf_token', '')):
-        return render_template("pdf_tools.html", erro="Token inválido. Recarregue a página."), 403
+        return erro_json("Token inválido. Recarregue a página.", 403)
 
     f = request.files.get("arquivo")
-    if not f: return "Selecione um arquivo", 400
+    if not f: return erro_json("Selecione um arquivo", 400)
 
     remover = request.form.get("remover", "")
     rotacionar = request.form.get("rotacionar", "")
 
     uid = criar_pasta()
     pp = pasta_path(uid)
-    entrada = os.path.join(pp, secure_filename(f.filename))
+    entrada = os.path.join(pp, nome_upload_seguro(f.filename, pp))
     f.save(entrada)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Paginas_Manipuladas.pdf")
@@ -248,4 +251,4 @@ def api_manipular_paginas():
         return resp
     except Exception as e:
         log.warning(f"api_manipular_paginas error: {e}")
-        return render_template("pdf_tools.html", erro=erro_seguro(e)), 400
+        return erro_json(erro_seguro(e), 400)

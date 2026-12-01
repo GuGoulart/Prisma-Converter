@@ -180,7 +180,7 @@ def comprimir_pdf(arquivo_entrada: str, caminho_saida: str, nivel: str = "media"
                 except Exception:
                     pass
 
-    doc.save(caminho_saida, garbage=4, deflate=True, clean=True, linear=True)
+    doc.save(caminho_saida, garbage=4, deflate=True, clean=True)  # 'linear' foi removido do PyMuPDF
     doc.close()
 
     # CONV-002: se o arquivo comprimido for maior ou igual ao original, retornar o original
@@ -191,24 +191,24 @@ def comprimir_pdf(arquivo_entrada: str, caminho_saida: str, nivel: str = "media"
         shutil.copy2(arquivo_entrada, caminho_saida)
 
 
-def adicionar_marca_dagua(arquivo_entrada: str, texto: str, caminho_saida: str):
+def adicionar_marca_dagua(arquivo_entrada: str, texto: str, caminho_saida: str, opacidade: float = 0.3):
     """
     Adiciona uma marca d'água de texto semi-transparente no centro de todas as páginas.
     """
     doc = fitz.open(arquivo_entrada)
     for pagina in doc:
         retangulo = pagina.rect
-        p = fitz.Point(retangulo.width / 4, retangulo.height / 2)
-        
-        tamanho_fonte = min(retangulo.width, retangulo.height) / (len(texto) * 0.5)
-        if tamanho_fonte > 72: tamanho_fonte = 72
-        
+        # Cabe na largura (Helvetica ≈ 0,55 × tamanho por caractere) e fica centralizado
+        tamanho_fonte = max(8, min(72, (retangulo.width * 0.85) / (len(texto) * 0.55)))
+        largura_texto = fitz.get_text_length(texto, fontname="helv", fontsize=tamanho_fonte)
+        p = fitz.Point(max(0, (retangulo.width - largura_texto) / 2), retangulo.height / 2)
+
         pagina.insert_text(
             p,
             texto,
             fontsize=tamanho_fonte,
             color=(0.5, 0.5, 0.5), # cinza
-            fill_opacity=0.3       # semi-transparente
+            fill_opacity=max(0.05, min(1.0, opacidade))
         )
     doc.save(caminho_saida)
     doc.close()

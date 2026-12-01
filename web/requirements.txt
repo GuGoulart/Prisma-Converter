@@ -1,0 +1,2 @@
+# Única dependência Python do build da versão web (renderiza os templates)
+jinja2==3.1.6
