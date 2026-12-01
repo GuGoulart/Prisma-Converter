@@ -3,9 +3,10 @@
   Gera os instaladores do Prisma para Windows.
 
 .DESCRIPTION
-  1. Obtém o FFmpeg (do PATH ou baixa o build "essentials" do gyan.dev)
+  1. Baixa o FFmpeg (versão FIXA, com SHA-256 conferido)
   2. Empacota o app com PyInstaller  -> dist\Prisma\Prisma.exe
-  3. Descobre a versão estável mais recente do LibreOffice
+  3. Descobre a versão estável mais recente do LibreOffice e o SHA-256 OFICIAL dela
+     (publicado pela The Document Foundation; nunca calculado a partir do próprio download)
   4. Compila com Inno Setup:
        dist\installer\Prisma-Setup-Leve.exe      (baixa o LibreOffice se o usuário quiser)
        dist\installer\Prisma-Setup-Completo.exe  (LibreOffice embutido)
@@ -32,35 +33,42 @@ function Etapa($texto) { Write-Host "`n==> $texto" -ForegroundColor Cyan }
 
 # ── 1. FFmpeg ────────────────────────────────────────────────────────────────
 Etapa "FFmpeg"
-# Por padrão usa sempre o build "essentials" (tem mp3/aac/opus/vorbis/x264/vp9 e é
-# bem menor que o "full"). Para usar outro: -FfmpegDir C:\caminhoin
+# Build "essentials" do gyan.dev (mp3/aac/opus/vorbis/x264/vp9), VERSÃO FIXA.
+# O SHA-256 abaixo foi conferido em duas fontes independentes: o digest do asset no
+# GitHub (GyanD/codexffmpeg) e o .sha256 publicado em gyan.dev. Para atualizar, troque
+# a versão e o hash juntos. Para usar outro FFmpeg: -FfmpegDir C:\caminho
+$FfmpegVersao = "9.1"
+$FfmpegSha256 = "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd"
 if (-not $FfmpegDir) {
     $zip = Join-Path $Cache "ffmpeg.zip"
     $destino = Join-Path $Cache "ffmpeg"
-    if (-not (Test-Path (Join-Path $destino "ffmpeg.exe"))) {
-        # Mesmo build "essentials" do gyan.dev, publicado no GitHub (mais estável para CI)
-        $urls = @()
-        try {
-            $rel = Invoke-RestMethod "https://api.github.com/repos/GyanD/codexffmpeg/releases/latest" `
-                -Headers @{ "User-Agent" = "prisma-build" }
-            $urls += ($rel.assets | Where-Object { $_.name -like "*essentials_build.zip" } |
-                      Select-Object -First 1).browser_download_url
-        } catch { Write-Warning "API do GitHub indisponível: $_" }
-        $urls += "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+    $marca = Join-Path $destino "VERSAO.txt"
+    $emCache = (Test-Path (Join-Path $destino "ffmpeg.exe")) -and (Test-Path $marca) -and
+               ((Get-Content $marca -Raw).Trim() -eq "$FfmpegVersao $FfmpegSha256")
+    if (-not $emCache) {
+        $nome = "ffmpeg-$FfmpegVersao-essentials_build.zip"
+        $urls = @("https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVersao/$nome",
+                  "https://www.gyan.dev/ffmpeg/builds/packages/$nome")
         $baixou = $false
-        foreach ($u in $urls | Where-Object { $_ }) {
+        foreach ($u in $urls) {
             try {
-                Write-Host "Baixando FFmpeg: $u"
+                Write-Host "Baixando FFmpeg $FfmpegVersao`: $u"
                 Invoke-WebRequest $u -OutFile $zip -Headers @{ "User-Agent" = "prisma-build" }
+                $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+                if ($hash -ne $FfmpegSha256) {
+                    Remove-Item $zip -Force
+                    throw "SHA-256 do FFmpeg não confere (esperado $FfmpegSha256, veio $hash)"
+                }
                 $baixou = $true; break
             } catch { Write-Warning "Falhou ($u): $_" }
         }
-        if (-not $baixou) { throw "Não foi possível baixar o FFmpeg" }
+        if (-not $baixou) { throw "Não foi possível baixar um FFmpeg $FfmpegVersao íntegro" }
         $tmp = Join-Path $Cache "ffmpeg_tmp"
-        Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
+        Remove-Item $tmp, $destino -Recurse -Force -ErrorAction SilentlyContinue
         Expand-Archive $zip $tmp
         New-Item -ItemType Directory -Force $destino | Out-Null
         Get-ChildItem $tmp -Recurse -Include ffmpeg.exe, ffprobe.exe | Copy-Item -Destination $destino
+        Set-Content $marca "$FfmpegVersao $FfmpegSha256"
         Remove-Item $tmp, $zip -Recurse -Force
     }
     $FfmpegDir = $destino
@@ -90,16 +98,33 @@ $LoUrl = "https://download.documentfoundation.org/libreoffice/stable/$LoVersao/w
 $LoUrlArquivo = "https://downloadarchive.documentfoundation.org/libreoffice/old/$LoVersao/win/x86_64/$LoArquivo"
 Write-Host "LibreOffice $LoVersao -> $LoUrl"
 
-$LoMsi = Join-Path $Cache $LoArquivo
+# SHA-256 OFICIAL, publicado pela The Document Foundation ao lado do MSI. Os dois
+# instaladores usam esse valor: o Completo confere o MSI embutido agora, e o Leve confere
+# o arquivo que baixar na máquina do usuário. Sem hash oficial, o build para.
 $LoSha = ""
+foreach ($u in @("$LoUrl.sha256", "$LoUrlArquivo.sha256")) {
+    try {
+        $txt = (Invoke-WebRequest $u -UseBasicParsing -Headers @{ "User-Agent" = "prisma-build" }).Content
+        if ($txt -is [byte[]]) { $txt = [Text.Encoding]::ASCII.GetString($txt) }
+        $m = [regex]::Match($txt, '\b([0-9a-fA-F]{64})\b')
+        if ($m.Success) { $LoSha = $m.Groups[1].Value.ToLower(); break }
+    } catch { Write-Warning "Checksum indisponível ($u): $_" }
+}
+if ($LoSha -notmatch '^[0-9a-f]{64}$') { throw "Não consegui o SHA-256 oficial do LibreOffice $LoVersao" }
+Write-Host "SHA-256 oficial: $LoSha"
+
+$LoMsi = Join-Path $Cache $LoArquivo
 if (-not $SemCompleto) {
     if (-not (Test-Path $LoMsi)) {
         Write-Host "Baixando $LoArquivo (~350 MB)..."
         Invoke-WebRequest $LoUrl -OutFile "$LoMsi.part"
         Move-Item "$LoMsi.part" $LoMsi
     }
-    # O instalador Leve confere o SHA-256 do arquivo que baixar na máquina do usuário
-    $LoSha = (Get-FileHash $LoMsi -Algorithm SHA256).Hash.ToLower()
+    $hashMsi = (Get-FileHash $LoMsi -Algorithm SHA256).Hash.ToLower()
+    if ($hashMsi -ne $LoSha) {
+        Remove-Item $LoMsi -Force
+        throw "SHA-256 do MSI do LibreOffice não confere com o oficial (veio $hashMsi)"
+    }
 }
 
 # ── 4. Inno Setup ────────────────────────────────────────────────────────────

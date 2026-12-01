@@ -37,7 +37,7 @@ jobs:
           pip install pyinstaller pytest
 
       - name: Instalar Inno Setup
-        run: choco install innosetup -y --no-progress
+        run: choco install innosetup --version 6.7.1 -y --no-progress   # versão fixa
 
       - name: Versão
         id: ver

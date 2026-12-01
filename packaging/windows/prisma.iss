@@ -24,6 +24,10 @@
 #ifndef LibreOfficeSha256
   #define LibreOfficeSha256 ""
 #endif
+;; SEC-07: o instalador nunca baixa o LibreOffice sem conferir o SHA-256 oficial
+#if LibreOfficeUrl != "" && LibreOfficeSha256 == ""
+  #error "LibreOfficeSha256 vazio: o build.ps1 precisa passar o hash oficial do MSI"
+#endif
 #ifdef Completo
   #define Variante "Completo"
 #else
