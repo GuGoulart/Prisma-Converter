@@ -458,9 +458,12 @@ function render(){
   renderMeter();
   syncTrack(true);
 }
+/* A página de apresentação (landing) só existe no site; o app Windows abre direto no Conversor */
+const INICIAL = WEB ? "inicio" : "converter";
+const rotaDe = h => (SECTIONS.some(s=>s[0]===h) && (WEB || h!=="inicio")) ? h : INICIAL;
 function go(){
   const h=location.hash.slice(1);
-  const next=SECTIONS.some(s=>s[0]===h)?h:"inicio";
+  const next=rotaDe(h);
   if(next!==route){S.files=[];S.vals={};}
   route=next; render(); $("#view").focus({preventScroll:true}); window.scrollTo(0,0);
 }
@@ -607,9 +610,12 @@ function doPalette(host){
 /* ---------- Início ---------- */
 applySkin();
 addEventListener("hashchange",go);
-route = SECTIONS.some(s=>s[0]===location.hash.slice(1))?location.hash.slice(1):"inicio";
+route = rotaDe(location.hash.slice(1));
 render();
 carregarHistorico();
 // App Windows: o arquivo já vem pro navegador, então o servidor pode apagar o dele logo depois
+// App Windows: avisa o servidor que a janela continua aberta; ele se encerra sozinho
+// alguns minutos depois que todas as janelas do Prisma forem fechadas
+if(!WEB){ const vivo=()=>fetch("/api/heartbeat",{method:"POST",headers:{"X-CSRFToken":CSRF}}).catch(()=>{}); vivo(); setInterval(vivo,30000); }
 if(!WEB) fetch("/api/historico/set-politica",{method:"POST",headers:{"Content-Type":"application/json","X-CSRFToken":CSRF},body:JSON.stringify({politica:"instant"})}).catch(()=>{});
 }
