@@ -1,0 +1,12 @@
+// Cloudflare Workers (static assets): publica o site estático gerado em web/dist.
+// Build:  cd web && npm ci && pip install -r requirements.txt && npm run build
+// Deploy: npx wrangler deploy
+{
+  "name": "prisma-converter",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./web/dist",
+    // Página 404 própria do site (web/dist/404.html)
+    "not_found_handling": "404-page"
+  }
+}
