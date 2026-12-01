@@ -39,6 +39,33 @@ if CONGELADO:
         sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
 
+# ── Sem janelas de console piscando ───────────────────────────────────────────
+# O Prisma.exe é um app de janela (sem console). Quando ele chama um programa de linha
+# de comando (ffmpeg, ffprobe, LibreOffice, tesseract, taskkill...), o Windows cria uma
+# janela de console NOVA para esse programa, que pisca na tela. CREATE_NO_WINDOW evita
+# isso para todo subprocesso, inclusive os abertos por bibliotecas (yt-dlp, pytesseract).
+CREATE_NO_WINDOW = 0x08000000
+
+
+def ocultar_janelas_de_console():
+    import subprocess
+    if getattr(subprocess.Popen, "_prisma_sem_janela", False):
+        return
+    original = subprocess.Popen.__init__
+
+    def __init__(self, *args, **kwargs):
+        if not kwargs.get("creationflags"):
+            kwargs["creationflags"] = CREATE_NO_WINDOW
+        original(self, *args, **kwargs)
+
+    subprocess.Popen.__init__ = __init__
+    subprocess.Popen._prisma_sem_janela = True
+
+
+if os.name == "nt" and CONGELADO:
+    ocultar_janelas_de_console()
+
+
 # ── Logging ───────────────────────────────────────────────────────────────────
 class _FiltroHeartbeat(logging.Filter):
     def filter(self, record):
