@@ -63,5 +63,28 @@ class TestIpCliente(unittest.TestCase):
                 self.assertEqual(security.extrair_ip_cliente(request), "1.2.3.4")
 
 
+
+class TestCookieSessao(unittest.TestCase):
+    """SEC-21 — O cookie de sessão (assinado, não cifrado) não pode passar de ~4 KB,
+    senão o navegador o descarta e o token CSRF some junto."""
+
+    def test_historico_cheio_cabe_no_cookie(self):
+        import secrets
+        from flask.sessions import SecureCookieSessionInterface
+        from core.utils import DOWNLOAD_FOLDER, MAX_HISTORICO, registrar_saida_historico
+        os.makedirs(DOWNLOAD_FOLDER, exist_ok=True)
+        with app.test_request_context("/"):
+            from flask import session
+            session["csrf_token"] = secrets.token_hex(32)
+            for i in range(MAX_HISTORICO + 5):
+                nome = f"{secrets.token_hex(16)}_{secrets.token_urlsafe(48)}.pdf"   # pior caso: nomes longos e únicos
+                p = os.path.join(DOWNLOAD_FOLDER, nome)
+                open(p, "wb").write(b"x")
+                registrar_saida_historico(p, nome, "DOCX", "PDF", tamanho_orig=123456)
+            self.assertEqual(len(session["historico"]), MAX_HISTORICO)
+            cookie = SecureCookieSessionInterface().get_signing_serializer(app).dumps(dict(session))
+        self.assertLess(len(cookie), 4000, f"cookie com {len(cookie)} bytes")
+
+
 if __name__ == "__main__":
     unittest.main()
