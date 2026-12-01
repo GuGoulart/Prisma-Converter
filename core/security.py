@@ -430,3 +430,15 @@ def endurecer_ffmpeg(cmd: list) -> list:
         saida.append(arg)
     return saida
 
+
+# ── Imagens (SEC-19): confere a assinatura real, não a extensão do nome ─────
+def parece_imagem(caminho: str) -> bool:
+    try:
+        with open(caminho, "rb") as f:
+            h = f.read(16)
+    except OSError:
+        return False
+    return (h.startswith(b"\x89PNG\r\n\x1a\n") or h.startswith(b"\xff\xd8\xff")
+            or (h[:4] == b"RIFF" and h[8:12] == b"WEBP") or h[:6] in (b"GIF87a", b"GIF89a")
+            or h[:2] == b"BM" or h[4:8] == b"ftyp")
+
