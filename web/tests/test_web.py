@@ -251,6 +251,65 @@ def test_criptografia_compativel_com_app_windows(pagina, arquivos):
     assert base64.b64decode(r["b64"]).decode().startswith("nome;idade")
 
 
+def test_criptografia_v2_autenticada(pagina, arquivos):
+    """SEC-05: formato v2 (AES-GCM em blocos) igual nos dois lados, adulteração detectada, v1 ainda abre."""
+    import sys
+    sys.path.insert(0, os.path.dirname(os.path.dirname(DIST)))
+    from core import file_tools as ft
+    abrir(pagina)
+    grande = os.urandom(ft.ENC_BLOCO * 2 + 777)        # vários blocos
+    with open(os.path.join(arquivos, "grande.bin"), "wb") as f:
+        f.write(grande)
+    # web -> Python
+    r = chamar(pagina, "/api/file/criptografar", [("arquivo", arq(arquivos, "grande.bin")), ("senha", "s3nha")])
+    enc_web = base64.b64decode(r["b64"])
+    assert enc_web[:5] == b"PRSM\x02", enc_web[:8]
+    with open(os.path.join(arquivos, "web2.enc"), "wb") as f:
+        f.write(enc_web)
+    ft.descriptografar_arquivo(os.path.join(arquivos, "web2.enc"), os.path.join(arquivos, "web2.out"), "s3nha")
+    assert open(os.path.join(arquivos, "web2.out"), "rb").read() == grande
+    # Python -> web
+    ft.criptografar_arquivo(os.path.join(arquivos, "grande.bin"), os.path.join(arquivos, "py2.enc"), "s3nha")
+    r = chamar(pagina, "/api/file/descriptografar", [("arquivo", arq(arquivos, "py2.enc")), ("senha", "s3nha")])
+    assert r["status"] == 200 and base64.b64decode(r["b64"]) == grande
+    # 1 byte alterado no meio do 2º bloco -> erro, sem devolver nada
+    ruim = bytearray(open(os.path.join(arquivos, "py2.enc"), "rb").read())
+    ruim[32 + ft.ENC_BLOCO + 16 + 500] ^= 1
+    with open(os.path.join(arquivos, "ruim.enc"), "wb") as f:
+        f.write(ruim)
+    r = chamar(pagina, "/api/file/descriptografar", [("arquivo", arq(arquivos, "ruim.enc")), ("senha", "s3nha")])
+    assert r["status"] == 400 and "adulterado" in r["json"]["erro"], r
+    # formato antigo (v1, AES-CBC) continua abrindo na web
+    from cryptography.hazmat.primitives import padding
+    from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+    salt, iv = os.urandom(16), os.urandom(16)
+    pad = padding.PKCS7(128).padder()
+    e = Cipher(algorithms.AES(ft._derivar_chave("s3nha", salt, 480000)), modes.CBC(iv)).encryptor()
+    with open(os.path.join(arquivos, "v1.enc"), "wb") as f:
+        f.write(salt + iv + e.update(pad.update(b"formato antigo") + pad.finalize()) + e.finalize())
+    r = chamar(pagina, "/api/file/descriptografar", [("arquivo", arq(arquivos, "v1.enc")), ("senha", "s3nha")])
+    assert base64.b64decode(r["b64"]) == b"formato antigo", r
+    assert not pagina.erros, pagina.erros
+
+
+def test_csv_sem_formula(pagina, arquivos):
+    """SEC-03: CSV gerado na web neutraliza fórmulas (números negativos ficam)."""
+    abrir(pagina)
+    with open(os.path.join(arquivos, "formula.json"), "w", encoding="utf-8") as f:
+        f.write('[{"a": "=HYPERLINK(\\"http://evil.example\\")", "b": "-5"}]')
+    r = chamar(pagina, "/api/converter/arquivo", [("arquivo", arq(arquivos, "formula.json")), ("destino", "csv")])
+    job = r["json"]["job_id"]
+    st = pagina.evaluate("async (id) => (await (await fetch('/api/converter/status/' + id)).json())", job)
+    for _ in range(60):
+        if st.get("concluido"):
+            break
+        pagina.wait_for_timeout(250)
+        st = pagina.evaluate("async (id) => (await (await fetch('/api/converter/status/' + id)).json())", job)
+    texto = pagina.evaluate("async (u) => await (await fetch(u)).text()", st["download_url"])
+    linhas = texto.lstrip("﻿").splitlines()
+    assert linhas[1].startswith("\"'=HYPERLINK") and linhas[1].endswith(",-5"), linhas
+
+
 # ── Interface do app (o mesmo frontend do app Windows), como um usuário ─────
 def _baixar_resultado(pagina):
     with pagina.expect_download(timeout=60000) as dl:

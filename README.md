@@ -58,7 +58,7 @@ Ao contrário de serviços online comuns, o Prisma opera de forma **100% local n
 |---|---|
 | 📄 **PDFs** | Mesclar múltiplos PDFs, Dividir por páginas, Proteger/Desproteger com senha, Comprimir e Aplicar Marca d'Água |
 | 🖼️ **Imagens** | Extração de mídia em lote de PDFs, Gerador/Leitor de QR Code e Extrator de Paleta de Cores |
-| 🔒 **Segurança** | Criptografia AES-256-CBC, Hashes de verificação (MD5, SHA1, SHA256) e criação de ZIP protegido por senha |
+| 🔒 **Segurança** | Criptografia autenticada AES-256-GCM, Hashes de verificação (MD5, SHA1, SHA256) e criação de ZIP protegido por senha |
 | 📁 **Utilitários** | Renomeação inteligente em lote e Mesclagem de planilhas Excel/CSV |
 
 ### 🎨 Design Moderno & Personalização
