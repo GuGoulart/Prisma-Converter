@@ -21,6 +21,7 @@ datas = [
 ]
 binaries = []
 hiddenimports = [
+    "defusedxml", "defusedxml.ElementTree",
     "win32com.client", "pythoncom", "pywintypes",
     "openpyxl", "xlsxwriter", "chardet", "charset_normalizer",
     "pdfplumber", "pypdfium2", "pytesseract", "qrcode", "qrcode.image.pil",
