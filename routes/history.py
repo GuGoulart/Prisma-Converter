@@ -132,7 +132,9 @@ def api_alterar_modo_historico(job_id):
     })
 
 
-@history_bp.route("/api/historico/zip-todos", methods=["GET"])
+# POST + CSRF: a rota cria um arquivo em disco (GET não pode ter efeito colateral)
+@history_bp.route("/api/historico/zip-todos", methods=["POST"])
+@csrf_required
 def api_historico_zip_todos():
     historico = session.get("historico", [])
     arquivos_para_zip = []

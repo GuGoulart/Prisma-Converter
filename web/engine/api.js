@@ -156,7 +156,7 @@ rota("POST", "/api/historico/destruir-tudo", () => {
     historico.length = 0;
     return U.json({ ok: true, destruidos: n, mensagem: "Todos os arquivos foram destruídos permanentemente." });
 });
-rota("GET", "/api/historico/zip-todos", async () => {
+rota("POST", "/api/historico/zip-todos", async () => {
     if (!historico.length) return U.json({ erro: "Nenhum arquivo ativo disponível para download em lote." }, 404);
     return U.arquivoResposta(await U.zipar(historico.map((h) => ({ nome: h.nome, dados: h.blob }))), "prisma_lote_arquivos.zip");
 });
