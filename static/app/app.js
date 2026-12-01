@@ -369,8 +369,16 @@ function vInicio(){
         <a class="go" href="${esc(D.completo||"#")}">Baixar Prisma Completo</a></div>
     </div>
     ${D.apk?`<div class="dlcard dlapk"><div class="top"><h3>Prisma para Android</h3><span class="peso">APK</span></div>
-      <ul><li class="pro">As mesmas ferramentas deste site, num app que funciona sem abrir o navegador</li><li class="pro">Tudo é processado no celular: nenhum arquivo sai do aparelho</li><li class="contra">Fora da Play Store: o Android pede para permitir "instalar apps desta fonte"</li></ul>
-      <a class="go" href="${esc(D.apk)}">Baixar para Android</a></div>`:""}
+      <div class="apkcorpo"><div>
+      <ul><li class="pro">As mesmas ferramentas deste site, num app que funciona sem abrir o navegador</li><li class="pro">Tudo é processado no celular: nenhum arquivo sai do aparelho</li><li class="contra">Fora da Play Store: o Android pede para permitir "instalar apps desta fonte"</li><li class="contra">Precisa de Android 8 ou mais novo</li></ul>
+      <a class="go" href="${esc(D.apk)}">Baixar para Android</a></div>
+      <figure class="apkqr"><img src="/static/app/android-qr.svg" width="148" height="148" alt="QR Code para baixar o Prisma no celular"><figcaption>No computador? Aponte a câmera do celular aqui: o APK precisa ser baixado <b>no próprio celular</b>.</figcaption></figure></div>
+      <details><summary>Baixou mas não instala?</summary><ol>
+        <li>Abra o arquivo pelo app <b>Arquivos → Downloads</b> e toque em <b>Prisma-Android.apk</b>.</li>
+        <li>Se o Android perguntar, permita que esse app <b>instale apps desconhecidos</b> (Configurações → Apps → Chrome ou Arquivos).</li>
+        <li>Samsung: desligue o <b>Bloqueador automático</b> (Configurações → Segurança e privacidade) durante a instalação.</li>
+        <li>Se aparecer o Play Protect, toque em <b>Mais detalhes → Instalar mesmo assim</b>.</li>
+        <li>"App não instalado"? Desinstale uma versão antiga do Prisma e tente de novo.</li></ol></details></div>`:""}
     <details><summary>O Windows mostrou "O Windows protegeu o computador"?</summary>
       <p>Esse aviso aparece pra qualquer programa novo sem certificado digital pago. Não quer dizer que o arquivo é perigoso. Mas também não prova que o arquivo é o original, então confira antes: no PowerShell, rode <code>Get-FileHash .\\Prisma-Setup-Leve.exe</code> (ou <code>-Completo</code>) e compare com o <b>SHA256SUMS.txt</b> da <a href="${esc(D.pagina||"#")}" target="_blank" rel="noopener">página de versões no GitHub</a>. Se for igual, clique em <b>Mais informações → Executar assim mesmo</b>. Se for diferente, não execute. Se preferir não instalar nada, use a versão web, que não tem esse aviso.</p>
     </details>
