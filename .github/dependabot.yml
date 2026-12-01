@@ -1,14 +1,30 @@
-# Atualizações automáticas: actions (fixadas por SHA) e pacotes npm da versão web.
+# Atualizações automáticas: actions (fixadas por SHA) e pacotes npm da web e do Android.
 # As dependências Python são travadas com hash (requirements.txt gerado do requirements.in)
 # e auditadas pelo pip-audit no workflow de testes.
+#
+# Cada PR do Dependabot gera um build de prévia no Cloudflare (um build por vez no
+# plano gratuito). Para não travar a fila do site: uma PR agrupada por tipo, uma vez
+# por mês, e sem rebase automático a cada push no main.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    groups:
+      actions: { patterns: ["*"] }
   - package-ecosystem: npm
     directory: /web
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    groups:
+      web: { patterns: ["*"] }
   - package-ecosystem: npm
     directory: /mobile
-    schedule: { interval: weekly }
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    rebase-strategy: disabled
+    groups:
+      android: { patterns: ["*"] }
