@@ -349,8 +349,10 @@ body.landing main{max-width:none;padding:0}
 .lp-dl details a{color:inherit;font-weight:700}
 
 /* ---------- Apps (Windows e Android) ---------- */
-.ap-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start}
-.ap{background:var(--bg);border:2px solid var(--ink);border-radius:var(--r-lg);padding:clamp(20px,2.4vw,28px);display:grid;gap:18px}
+.ap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:stretch}
+/* Os dois painéis têm a mesma estrutura e altura: o aviso e a ajuda ficam alinhados no rodapé */
+.ap{background:var(--bg);border:2px solid var(--ink);border-radius:var(--r-lg);padding:clamp(20px,2.4vw,28px);display:flex;flex-direction:column;gap:18px}
+.ap-acao{flex:1}   /* as duas áreas de download ocupam o mesmo espaço */
 .ap-top{display:flex;gap:14px;align-items:center}
 .ap-top h3{font-size:24px}
 .ap-ico{width:52px;height:52px;border-radius:14px;display:grid;place-items:center;flex:none}
@@ -359,7 +361,7 @@ body.landing main{max-width:none;padding:0}
 .ap-and .ap-ico{background:#FC3B7F;color:#001B57}
 [data-skin=mare] .ap-win .ap-ico{box-shadow:inset 0 0 0 2px #FEF1CF}
 .ap-req{font-size:14px;color:var(--soft)}
-.ap-txt{color:var(--soft);margin:0}
+.ap-txt{color:var(--soft);margin:0;min-height:calc(2 * 1.55em)}
 .ap .go{text-decoration:none;display:flex;align-items:center;justify-content:center;min-height:50px;font-size:15px}
 .ap .go.alt{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
 .ap-opcoes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -368,17 +370,17 @@ body.landing main{max-width:none;padding:0}
 .ap-op-top b{font-family:var(--display);font-size:18px}
 .ap-peso{font-family:var(--display);font-size:12px;font-weight:700;padding:4px 9px;border-radius:999px;background:color-mix(in srgb,var(--ink) 10%,transparent);white-space:nowrap}
 .ap-op p{font-size:14px;color:var(--soft);margin:0}
-.ap-baixar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:18px;align-items:center}
+.ap-baixar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px;align-items:center;background:var(--surf);border:1.5px solid var(--line);border-radius:var(--r-md);padding:16px}
 .ap-mini{font-size:13px;color:var(--soft);margin:8px 0 0}
 .ap-qr{margin:0;display:grid;gap:6px;justify-items:center;text-align:center;font-size:12px;color:var(--soft);max-width:150px}
 .ap-qr img{background:#fff;padding:8px;border-radius:8px;width:132px;height:132px}
-.ap-nota{border-left:4px solid var(--hot);background:color-mix(in srgb,var(--hot) 9%,transparent);border-radius:0 var(--r-md) var(--r-md) 0;padding:12px 14px;font-size:14px;line-height:1.5}
+.ap-nota{min-height:calc(4 * 1.5em + 24px);border-left:4px solid var(--hot);background:color-mix(in srgb,var(--hot) 9%,transparent);border-radius:0 var(--r-md) var(--r-md) 0;padding:12px 14px;font-size:14px;line-height:1.5}
 .ap-nota p{margin:4px 0 0}
 .lp-dl .ap-ajuda{margin:0;max-width:none;border-top:1.5px solid var(--line);padding-top:4px}
 .lp-dl .ap-ajuda summary{font-size:15px}
 .ap-ajuda p,.ap-ajuda ol{font-size:14px;color:var(--soft)}
 .ap-ajuda ol{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
-@media (max-width:960px){.ap-grid{grid-template-columns:1fr}}
+@media (max-width:960px){.ap-grid{grid-template-columns:1fr}.ap-txt,.ap-nota{min-height:0}}
 @media (max-width:520px){.ap-opcoes{grid-template-columns:1fr}}
 /* No celular o QR não faz sentido: o botão já baixa no próprio aparelho */
 @media (pointer:coarse),(max-width:600px){.ap-baixar{grid-template-columns:1fr}.ap-qr{display:none}}

@@ -366,8 +366,8 @@ function vInicio(){
           <span class="ap-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z" fill="currentColor"/></svg></span>
           <div><h3 id="ap-win-t">Windows</h3><span class="ap-req">Windows 10 e 11 · 64 bits</span></div>
         </header>
-        <p class="ap-txt">Word, Excel e PowerPoint → PDF, baixar vídeos por link, OCR e arquivos acima de ${CFG.limiteMb||500} MB.</p>
-        <div class="ap-opcoes">
+        <p class="ap-txt">Faz também Word, Excel e PowerPoint → PDF, baixar vídeos por link, OCR e arquivos acima de ${CFG.limiteMb||500} MB.</p>
+        <div class="ap-acao ap-opcoes">
           <div class="ap-op">
             <div class="ap-op-top"><b>Leve</b><span class="ap-peso">278 MB</span></div>
             <p>Se você quiser, baixa o LibreOffice (grátis) durante a instalação.</p>
@@ -379,7 +379,11 @@ function vInicio(){
             <a class="go alt" href="${esc(D.completo||"#")}">Baixar Completo</a>
           </div>
         </div>
-        <details class="ap-ajuda"><summary>O Windows mostrou "O Windows protegeu o computador"?</summary>
+        <div class="ap-nota" role="note">
+          <b>Sobre o aviso do Windows</b>
+          <p>Por não ter um certificado digital pago, o Windows pode mostrar <b>"O Windows protegeu o computador"</b>. Isso é normal para programas novos: confira o arquivo como explicado abaixo e depois clique em <b>Mais informações → Executar assim mesmo</b>.</p>
+        </div>
+        <details class="ap-ajuda"><summary>Como conferir se o instalador é o original?</summary>
           <p>Esse aviso aparece pra qualquer programa novo sem certificado digital pago. Não quer dizer que o arquivo é perigoso, mas também não prova que é o original. Confira antes: no PowerShell, rode <code>Get-FileHash .\\Prisma-Setup-Leve.exe</code> (ou <code>-Completo</code>) e compare com o <b>SHA256SUMS.txt</b> da <a href="${esc(D.pagina||"#")}" target="_blank" rel="noopener">página de versões</a>. Se for igual, clique em <b>Mais informações → Executar assim mesmo</b>. Se for diferente, não execute.</p>
         </details>
       </article>
@@ -388,8 +392,8 @@ function vInicio(){
           <span class="ap-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
           <div><h3 id="ap-and-t">Android</h3><span class="ap-req">Android 8 ou mais novo · 9 MB</span></div>
         </header>
-        <p class="ap-txt">As ferramentas deste site num app. Tudo é processado no celular: nenhum arquivo sai do aparelho.</p>
-        <div class="ap-baixar">
+        <p class="ap-txt">As ferramentas deste site num app. Tudo é processado no próprio celular.</p>
+        <div class="ap-acao ap-baixar">
           <div class="ap-baixar-txt">
             <a class="go" href="${esc(D.apk)}">Baixar para Android</a>
             <p class="ap-mini">Fora da Play Store: o Android pede pra permitir "instalar apps desta fonte".</p>
