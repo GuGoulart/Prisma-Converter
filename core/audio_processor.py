@@ -8,6 +8,8 @@ Requisito: FFmpeg instalado e disponível no PATH do sistema.
 """
 import os
 import subprocess
+
+from core.security import endurecer_ffmpeg
 import logging
 import shutil
 from typing import List
@@ -28,7 +30,7 @@ def _run_ffmpeg(args: list, timeout: int = 300) -> tuple[bool, str]:
     log.info(f"[ffmpeg] Executando: {' '.join(cmd)}")
     try:
         result = subprocess.run(
-            cmd,
+            endurecer_ffmpeg(cmd),
             capture_output=True,
             text=True,
             timeout=timeout
@@ -257,7 +259,7 @@ def ajustar_volume(
         ]
         log.info("[volume] Analisando loudness para normalização...")
         result = subprocess.run(
-            ["ffmpeg", "-y"] + args_analise,
+            endurecer_ffmpeg(["ffmpeg", "-y"] + args_analise),
             capture_output=True, text=True, timeout=120
         )
         stderr = result.stderr
@@ -416,13 +418,13 @@ def obter_duracao(caminho: str) -> float:
     """
     try:
         result = subprocess.run(
-            [
+            endurecer_ffmpeg([
                 "ffprobe",
                 "-v", "error",
                 "-show_entries", "format=duration",
                 "-of", "default=noprint_wrappers=1:nokey=1",
                 caminho
-            ],
+            ]),
             capture_output=True, text=True, timeout=15
         )
         duracao = float(result.stdout.strip())
