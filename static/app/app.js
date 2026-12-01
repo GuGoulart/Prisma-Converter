@@ -374,6 +374,7 @@ function vInicio(){
       <a class="go" href="${esc(D.apk)}">Baixar para Android</a></div>
       <figure class="apkqr"><img src="/static/app/android-qr.svg" width="148" height="148" alt="QR Code para baixar o Prisma no celular"><figcaption>No computador? Aponte a câmera do celular aqui: o APK precisa ser baixado <b>no próprio celular</b>.</figcaption></figure></div>
       <details><summary>Baixou mas não instala?</summary><ol>
+        <li>Abriu este site por um link no WhatsApp, Teams ou Gmail? O download pode ficar parado em "Fazendo o download…": toque em <b>⋮ → Abrir no Chrome</b> e baixe por lá.</li>
         <li>Abra o arquivo pelo app <b>Arquivos → Downloads</b> e toque em <b>Prisma-Android.apk</b>.</li>
         <li>Se o Android perguntar, permita que esse app <b>instale apps desconhecidos</b> (Configurações → Apps → Chrome ou Arquivos).</li>
         <li>Samsung: desligue o <b>Bloqueador automático</b> (Configurações → Segurança e privacidade) durante a instalação.</li>
