@@ -227,8 +227,9 @@ def calcular_hashes(caminho: str) -> dict:
     if not os.path.exists(caminho):
         raise FileNotFoundError(f"Arquivo não encontrado: {caminho}")
 
-    md5 = hashlib.md5()
-    sha1 = hashlib.sha1()
+    # MD5/SHA1 só para conferir checksums que o usuário já tem (não é uso de segurança)
+    md5 = hashlib.md5(usedforsecurity=False)
+    sha1 = hashlib.sha1(usedforsecurity=False)
     sha256 = hashlib.sha256()
 
     tamanho = 0

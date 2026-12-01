@@ -118,7 +118,8 @@ def porta_e_do_prisma(porta: int) -> bool:
     import json
     import urllib.request
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{porta}/health", timeout=1.5) as r:
+        # URL fixa em 127.0.0.1 com porta inteira (sem esquemas arbitrários)
+        with urllib.request.urlopen(f"http://127.0.0.1:{int(porta)}/health", timeout=1.5) as r:  # nosec B310
             return json.loads(r.read().decode()).get("service") == "prisma-converter"
     except Exception:
         return False
