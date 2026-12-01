@@ -90,8 +90,14 @@ async function linhasParaXlsx(linhas) {
     return new Uint8Array(X.write(wb, { type: "array", bookType: "xlsx" }));
 }
 
+// CSV/Formula Injection (OWASP): texto que começa com = + - @ TAB ou CR vira fórmula ao
+// abrir no Excel. Prefixamos ' (como o app Windows); números como -5 não mudam.
+const NUMERO = /^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$/;
+export const neutralizarCelula = (v) =>
+    typeof v === "string" && /^[=+\-@\t\r]/.test(v) && !NUMERO.test(v.trim()) ? "'" + v : v;
+
 function linhasParaCsv(linhas) {
-    const esc = (v) => { const s = String(v ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+    const esc = (v) => { const s = String(neutralizarCelula(v) ?? ""); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
     return "﻿" + linhas.map((l) => l.map(esc).join(",")).join("\r\n");  // BOM: o Excel abre com acentos certos
 }
 

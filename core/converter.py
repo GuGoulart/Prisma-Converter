@@ -262,16 +262,47 @@ def _carregar_csv(caminho, enc):
         separador = ','
     return pd.read_csv(caminho, encoding=enc, sep=separador, engine="c", encoding_errors="replace", on_bad_lines="skip", low_memory=False)
 
+# ── Gravação segura de planilhas (CSV/Formula Injection, OWASP) ──────────────
+# Uma célula de texto que começa com = + - @ TAB ou CR é interpretada como FÓRMULA
+# pelo Excel/LibreOffice (ex.: =HYPERLINK(...), =WEBSERVICE(...), DDE). Dados vindos
+# de terceiros nunca podem virar fórmula ativa no arquivo que o Prisma gera.
+_INICIO_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+_NUMERO = _re.compile(r"^[+-]?(\d+([.,]\d*)?|[.,]\d+)([eE][+-]?\d+)?$")
+
+
+def _neutralizar_celula(v):
+    if isinstance(v, str) and v.startswith(_INICIO_FORMULA) and not _NUMERO.match(v.strip()):
+        return "'" + v
+    return v
+
+
+def _df_para_xlsx(df, saida):
+    """XLSX com todo texto gravado como TEXTO (nunca como fórmula ou link)."""
+    import pandas as pd
+    with pd.ExcelWriter(saida, engine="xlsxwriter",
+                        engine_kwargs={"options": {"strings_to_formulas": False,
+                                                   "strings_to_urls": False}}) as w:
+        df.to_excel(w, index=False)
+
+
+def _df_para_csv(df, saida, neutralizar_formulas: bool = True):
+    """CSV em UTF-8 com BOM. Por padrão prefixa ' em textos que seriam lidos como fórmula
+    (o número -5 continua -5)."""
+    if neutralizar_formulas:
+        df = df.map(_neutralizar_celula) if hasattr(df, "map") else df.applymap(_neutralizar_celula)
+    df.to_csv(saida, index=False, encoding="utf-8-sig")
+
+
 def csv_para_xlsx(entrada, saida):
     enc = detectar_encoding(entrada)
     df  = _carregar_csv(entrada, enc)
-    df.fillna("").to_excel(saida, index=False, engine="openpyxl")
+    _df_para_xlsx(df.fillna(""), saida)
 
 def xlsx_para_csv(entrada, saida):
     try: import pandas as pd
     except ImportError: raise RuntimeError("pandas não instalado")
     df = pd.read_excel(entrada, engine="openpyxl")
-    df.fillna("").to_csv(saida, index=False, encoding="utf-8-sig")
+    _df_para_csv(df.fillna(""), saida)
 
 
 # ─── XLSX → PDF ───────────────────────────────────────────────
@@ -318,7 +349,7 @@ def csv_para_pdf(entrada, saida, orientacao="retrato"):
     temp = os.path.join(os.path.dirname(saida) or ".", f"_tmp_{uuid.uuid4().hex}.xlsx")
     try:
         df = _carregar_csv(entrada, enc)
-        df.fillna("").to_excel(temp, index=False, engine="openpyxl")
+        _df_para_xlsx(df.fillna(""), temp)
         xlsx_para_pdf(temp, saida, orientacao=orientacao)
     finally:
         if os.path.exists(temp):
@@ -805,11 +836,11 @@ def _fallback_texto(entrada: str):
 
 def pdf_para_xlsx(entrada: str, saida: str):
     df = pdf_extrair_dataframe(entrada)
-    df.to_excel(saida, index=False, engine="openpyxl")
+    _df_para_xlsx(df, saida)
 
 def pdf_para_csv(entrada: str, saida: str):
     df = pdf_extrair_dataframe(entrada)
-    df.to_csv(saida, index=False, encoding="utf-8-sig")
+    _df_para_csv(df, saida)
 
 
 # ─── Imagem → PDF ────────────────────────────────────────────
@@ -935,7 +966,7 @@ def json_para_csv(entrada, saida):
     try: import pandas as pd
     except ImportError: raise RuntimeError("pandas não instalado")
     df = pd.read_json(entrada)
-    df.fillna("").to_csv(saida, index=False, encoding="utf-8-sig")
+    _df_para_csv(df.fillna(""), saida)
 
 def csv_para_json(entrada, saida):
     try: import pandas as pd
@@ -948,7 +979,7 @@ def json_para_xlsx(entrada, saida):
     try: import pandas as pd
     except ImportError: raise RuntimeError("pandas não instalado")
     df = pd.read_json(entrada)
-    df.fillna("").to_excel(saida, index=False, engine="openpyxl")
+    _df_para_xlsx(df.fillna(""), saida)
 
 def xlsx_para_json(entrada, saida):
     try: import pandas as pd
@@ -990,11 +1021,11 @@ def mesclar_planilhas(arquivos: list, saida: str, formato: str = "xlsx"):
     df_final = pd.concat(dfs, ignore_index=True)
     
     if formato == "csv":
-        df_final.to_csv(saida, index=False, encoding="utf-8-sig")
+        _df_para_csv(df_final, saida)
     elif formato == "json":
         df_final.to_json(saida, orient="records", force_ascii=False, indent=2)
     else:
-        df_final.to_excel(saida, index=False, engine="openpyxl")
+        _df_para_xlsx(df_final, saida)
 
 # ─── OCR ───────────────────────────────────────────────
 def imagem_para_txt_ocr(entrada: str, saida: str):
