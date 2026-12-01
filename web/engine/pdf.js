@@ -87,10 +87,11 @@ export async function dividir(arquivo, modo = "individual", parametro = "") {
 
 export async function proteger(arquivo, senha) {
     if (!senha) throw new ErroUsuario("Arquivo e senha são obrigatórios");
-    const doc = await abrir(arquivo);
-    // Mesmas permissões do Python: imprimir + copiar
-    const opts = `garbage=compact,compress,encrypt=aes-256,owner-password=${senha},user-password=${senha},permissions=${4 | 16}`;
+    // A string de opções do MuPDF usa , e = como separadores: valida ANTES de montar
     if (/[,=]/.test(senha)) throw new ErroUsuario("A senha não pode conter vírgula (,) nem sinal de igual (=).");
+    const doc = await abrir(arquivo);
+    // Como no app Windows: senha para ABRIR (dono = usuário; sem restrições de permissão)
+    const opts = `garbage=compact,compress,encrypt=aes-256,owner-password=${senha},user-password=${senha}`;
     return { dados: salvar(doc, opts), nome: "Prisma_Protegido.pdf" };
 }
 

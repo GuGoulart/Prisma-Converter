@@ -105,16 +105,18 @@ def dividir_pdf(arquivo_entrada: str, caminho_saida_zip: str, modo: str = "indiv
 
 def proteger_pdf(arquivo_entrada: str, senha: str, caminho_saida: str):
     """
-    Adiciona uma senha (user_pw) para abrir o PDF.
+    Cifra o PDF (AES-256): é preciso a senha para ABRIR o arquivo.
+
+    A senha de dono é a mesma (o "Remover senha" do Prisma precisa dela), então quem
+    abre o PDF tem todas as permissões. Restrições de imprimir/copiar/editar não são
+    aplicadas de propósito: a maioria dos leitores ignora essas flags.
     """
     with abrir_pdf(arquivo_entrada) as doc:
-        perm = int(fitz.PDF_PERM_PRINT | fitz.PDF_PERM_COPY)
         doc.save(
-            caminho_saida, 
-            encryption=fitz.PDF_ENCRYPT_AES_256, 
-            owner_pw=senha, 
+            caminho_saida,
+            encryption=fitz.PDF_ENCRYPT_AES_256,
+            owner_pw=senha,
             user_pw=senha,
-            permissions=perm
         )
 
 
