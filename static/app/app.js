@@ -348,7 +348,7 @@ function vInicio(){
         <a class="go" href="${esc(D.completo||"#")}">Baixar Prisma Completo</a></div>
     </div>
     <details><summary>O Windows mostrou "O Windows protegeu o computador"?</summary>
-      <p>Esse aviso aparece pra qualquer programa novo sem certificado digital pago. Não quer dizer que o arquivo é perigoso. Pra continuar, clique em <b>Mais informações → Executar assim mesmo</b>. O Prisma é software livre: o código e o SHA-256 de cada instalador ficam na <a href="${esc(D.pagina||"#")}" target="_blank" rel="noopener">página de versões no GitHub</a>. Se preferir não instalar nada, use a versão web, que não tem esse aviso.</p>
+      <p>Esse aviso aparece pra qualquer programa novo sem certificado digital pago. Não quer dizer que o arquivo é perigoso. Mas também não prova que o arquivo é o original, então confira antes: no PowerShell, rode <code>Get-FileHash .\\Prisma-Setup-Leve.exe</code> (ou <code>-Completo</code>) e compare com o <b>SHA256SUMS.txt</b> da <a href="${esc(D.pagina||"#")}" target="_blank" rel="noopener">página de versões no GitHub</a>. Se for igual, clique em <b>Mais informações → Executar assim mesmo</b>. Se for diferente, não execute. Se preferir não instalar nada, use a versão web, que não tem esse aviso.</p>
     </details>
   </div></section>`:""}
 

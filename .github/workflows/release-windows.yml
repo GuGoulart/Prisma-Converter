@@ -17,6 +17,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write       # atestado de proveniência (quem gerou o .exe e a partir de qual commit)
+  attestations: write
 
 jobs:
   build:
@@ -77,6 +79,14 @@ jobs:
           Get-ChildItem dist\installer\*.exe | ForEach-Object {
             "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLower())  $($_.Name)"
           } | Set-Content dist\installer\SHA256SUMS.txt
+
+      # Prova pública de que os instaladores saíram DESTE repositório, por este workflow.
+      # Qualquer um confere com:  gh attestation verify Prisma-Setup-Leve.exe -R GuGoulart/Prisma-Converter
+      - name: Atestado de proveniência
+        if: github.event_name == 'push'
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be  # v2.4.0
+        with:
+          subject-path: dist/installer/*.exe
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:

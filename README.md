@@ -78,7 +78,14 @@ Baixe um dos instaladores na [página de Releases](https://github.com/GuGoulart/
 
 O LibreOffice só é usado para converter **Word/Excel/PowerPoint → PDF/imagem**. Todas as outras ferramentas funcionam sem ele, e quem tem Microsoft Office pode pular essa parte. O FFmpeg já vem embutido nos dois instaladores.
 
-> Como o instalador ainda não tem assinatura digital, o Windows pode mostrar "O Windows protegeu o computador". Clique em **Mais informações → Executar assim mesmo**.
+> **Antes de executar, confira se o instalador é o original.** Ele ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Esse aviso não diz se o arquivo foi adulterado, mas o SHA-256 diz:
+>
+> 1. Baixe só pelos links acima (página oficial de Releases).
+> 2. No PowerShell, na pasta do download: `Get-FileHash .\Prisma-Setup-Leve.exe -Algorithm SHA256`
+> 3. Compare com o valor do `SHA256SUMS.txt` da mesma release. Se for diferente, **não execute**.
+> 4. (Opcional) Com o GitHub CLI: `gh attestation verify .\Prisma-Setup-Leve.exe -R GuGoulart/Prisma-Converter` prova que o arquivo foi gerado por este repositório.
+>
+> Só depois disso clique em **Mais informações → Executar assim mesmo**.
 
 O Prisma abre numa janela própria e se encerra sozinho alguns minutos depois que você fecha todas as janelas dele. Os arquivos temporários e o log ficam em `%LOCALAPPDATA%\Prisma`.
 
