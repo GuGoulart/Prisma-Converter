@@ -360,3 +360,10 @@ body.landing main{max-width:none;padding:0}
 @media (max-width:700px){.dlgrid{grid-template-columns:1fr}}
 
 .dlapk{margin-top:20px}
+.apkcorpo{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:20px 32px;align-items:center}
+.apkcorpo>div{display:grid;gap:14px}
+.apkqr{margin:0;display:grid;justify-items:center;gap:8px;max-width:190px;text-align:center;font-size:14px;color:var(--soft)}
+.apkqr img{background:#fff;padding:8px;border-radius:6px;width:148px;height:148px}
+.dlapk details ol{margin:10px 0 0;padding-left:20px;display:grid;gap:6px}
+/* No celular o QR não faz sentido: o botão já baixa no próprio aparelho */
+@media (max-width:700px),(pointer:coarse){.apkcorpo{grid-template-columns:1fr}.apkqr{display:none}}
