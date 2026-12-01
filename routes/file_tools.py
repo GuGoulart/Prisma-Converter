@@ -5,7 +5,7 @@ import shutil
 import logging
 from flask import Blueprint, request, send_file, jsonify
 
-from core.security import rate_limit_required, validar_csrf
+from core.security import rate_limit_required, validar_csrf, verificar_zip_bomb
 from core.file_tools import (
     comprimir_arquivos, zip_com_senha, criptografar_arquivo,
     descriptografar_arquivo, calcular_hashes, renomear_em_lote
@@ -246,8 +246,15 @@ def api_mesclar_planilhas():
 
     for f in arquivos:
         nome_seguro = nome_upload_seguro(f.filename, pp)
+        ext_f = nome_seguro.rsplit(".", 1)[-1].lower() if "." in nome_seguro else ""
+        if ext_f not in ("csv", "xlsx", "json"):
+            limpar_pasta_upload(pp)
+            return erro_json(f"Formato não aceito para mesclar: {nome_seguro}. Use CSV, XLSX ou JSON.", 400)
         caminho = os.path.join(pp, nome_seguro)
         f.save(caminho)
+        if ext_f == "xlsx" and not verificar_zip_bomb(caminho, "xlsx"):
+            limpar_pasta_upload(pp)
+            return erro_json("Arquivo ZIP suspeito: tamanho descomprimido excede o limite permitido.", 400)
         caminhos.append(caminho)
 
     saida = os.path.join(DOWNLOAD_FOLDER, f"{uuid.uuid4().hex}_Prisma_Planilhas_Mescladas.{formato}")

@@ -27,6 +27,7 @@ from core.utils import criar_pasta, pasta_path, adicionar_historico, DOWNLOAD_FO
 log = logging.getLogger(__name__)
 converter_bp = Blueprint("converter", __name__)
 
+EXT_ZIP = {"zip", "docx", "xlsx", "pptx"}   # DOCX/XLSX/PPTX são ZIPs por dentro
 TIMEOUT_CONV = 180   # segundos por conversão
 MAX_PARALELAS = 5    # conversões simultâneas
 
@@ -71,7 +72,7 @@ def api_converter_arquivo():
     if not validar_magic(entrada, ext):
         shutil.rmtree(pp, ignore_errors=True)
         return jsonify({"erro": f"O arquivo não parece ser um '{ext.upper()}' válido."}), 400
-    if ext == "zip" and not verificar_zip_bomb(entrada):
+    if ext in EXT_ZIP and not verificar_zip_bomb(entrada, ext):
         shutil.rmtree(pp, ignore_errors=True)
         return jsonify({"erro": "Arquivo ZIP suspeito: tamanho descomprimido excede o limite permitido."}), 400
 
