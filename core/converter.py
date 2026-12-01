@@ -1,4 +1,4 @@
-import os, subprocess, tempfile, zipfile, shutil, logging, io
+import os, subprocess, tempfile, zipfile, shutil, logging, io, threading
 import re as _re
 import csv
 import uuid
@@ -205,23 +205,52 @@ def detectar_encoding(caminho: str) -> str:
 
 # ─── LibreOffice headless ─────────────────────────────────────
 
+# No máximo 2 LibreOffice ao mesmo tempo (cada um usa centenas de MB de RAM)
+_SEMAFORO_SOFFICE = threading.BoundedSemaphore(2)
+
+
+def _matar_arvore(proc):
+    """O soffice.exe abre um soffice.bin filho que sobrevive ao kill() no Windows."""
+    try:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=15)
+        else:
+            proc.kill()
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=5)
+    except Exception:
+        pass
+
+
 def _soffice_convert(entrada, saida, fmt, timeout=120):
-    if not SOFFICE: raise RuntimeError("LibreOffice não encontrado.")
-    saida_dir  = os.path.dirname(os.path.abspath(saida))
-    nome_base  = os.path.splitext(os.path.basename(entrada))[0]
-    saida_auto = os.path.join(saida_dir, f"{nome_base}.{fmt}")
-    r = subprocess.run(
-        [SOFFICE, "--headless", "--norestore",
-         "--convert-to", fmt, "--outdir", saida_dir,
-         os.path.abspath(entrada)],
-        capture_output=True, timeout=timeout
-    )
-    if r.returncode != 0:
-        raise RuntimeError(f"LibreOffice: {r.stderr.decode('utf-8', errors='replace')}")
-    if os.path.abspath(saida_auto) != os.path.abspath(saida) and os.path.exists(saida_auto):
-        os.replace(saida_auto, saida)
-    if not os.path.exists(saida):
-        raise RuntimeError("LibreOffice não gerou o arquivo de saída.")
+    """Converte com o LibreOffice num PERFIL e numa PASTA DE SAÍDA exclusivos desta chamada:
+    conversões simultâneas não disputam o lock do perfil, não caem na instância que o
+    usuário tiver aberta e nunca trocam arquivos entre si (a saída automática do
+    LibreOffice é <outdir>/<nome da entrada>.<fmt>)."""
+    if not SOFFICE:
+        raise RuntimeError("LibreOffice não encontrado.")
+    import pathlib
+    with tempfile.TemporaryDirectory(prefix="prisma_lo_") as tmp:
+        perfil = pathlib.Path(tmp, "perfil").as_uri()
+        outdir = os.path.join(tmp, "out")
+        cmd = [SOFFICE, f"-env:UserInstallation={perfil}", "--headless", "--norestore",
+               "--nolockcheck", "--nodefault", "--nologo",
+               "--convert-to", fmt, "--outdir", outdir, os.path.abspath(entrada)]
+        with _SEMAFORO_SOFFICE:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                _, err = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                _matar_arvore(proc)
+                raise RuntimeError(f"LibreOffice excedeu {timeout}s e foi encerrado.")
+        ext_saida = fmt.split(":")[0]
+        gerado = os.path.join(outdir, os.path.splitext(os.path.basename(entrada))[0] + "." + ext_saida)
+        if proc.returncode != 0 or not os.path.exists(gerado):
+            detalhe = (err or b"").decode("utf-8", errors="replace").strip()[-300:]
+            raise RuntimeError("LibreOffice não gerou o arquivo de saída." + (f" {detalhe}" if detalhe else ""))
+        shutil.move(gerado, saida)
 
 
 # ─── Pré-formata XLSX para PDF organizado ────────────────────
@@ -497,7 +526,7 @@ def pdf_para_docx(entrada, saida):
             import copy
 
             doc_final = Document()
-            doc_dir = os.path.dirname(os.path.abspath(saida))
+            doc_dir = tempfile.mkdtemp(prefix="prisma_blocos_")   # exclusiva deste job
             blocos_ok = 0
 
             for inicio in range(0, total_paginas, MAX_PAGINAS_BLOCO):
@@ -537,6 +566,7 @@ def pdf_para_docx(entrada, saida):
                         try: os.remove(temp_saida)
                         except Exception: pass
 
+            shutil.rmtree(doc_dir, ignore_errors=True)
             if blocos_ok > 0:
                 doc_final.save(saida)
                 if os.path.exists(saida) and os.path.getsize(saida) > 0:
