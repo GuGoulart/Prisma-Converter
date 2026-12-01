@@ -359,30 +359,56 @@ function vInicio(){
   </div></section>
 
   ${WEB?`<section class="band lp-dl" id="lp-dl"><div class="wrap">
-    <div class="sec-head"><h2>Apps para Windows e Android</h2><p>Opcional. O app Windows é para quem precisa de Word, Excel ou PowerPoint → PDF, baixar vídeos por link, OCR ou arquivos acima de ${CFG.limiteMb||500} MB.</p></div>
-    <div class="dlgrid">
-      <div class="dlcard"><div class="top"><h3>Prisma Leve</h3><span class="peso">~250 MB</span></div>
-        <ul><li class="pro">Download menor e mais rápido</li><li class="pro">Se quiser, baixa o LibreOffice (grátis) durante a instalação</li><li class="contra">Precisa de internet durante a instalação pra baixar o LibreOffice (~350 MB)</li></ul>
-        <a class="go" href="${esc(D.leve||"#")}">Baixar Prisma Leve</a></div>
-      <div class="dlcard"><div class="top"><h3>Prisma Completo</h3><span class="peso">~610 MB</span></div>
-        <ul><li class="pro">Já vem com o LibreOffice: instala tudo de uma vez</li><li class="pro">Instala sem internet (bom pra levar no pendrive)</li><li class="contra">Download maior e ocupa ~1 GB a mais no disco</li></ul>
-        <a class="go" href="${esc(D.completo||"#")}">Baixar Prisma Completo</a></div>
+    <div class="sec-head"><h2>Leve o Prisma com você</h2><p>Tudo continua funcionando aqui no site. Os apps são opcionais: abrem mais rápido, funcionam sem o navegador e o do Windows faz o que o navegador não consegue.</p></div>
+    <div class="ap-grid">
+      <article class="ap ap-win" aria-labelledby="ap-win-t">
+        <header class="ap-top">
+          <span class="ap-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 5.5 10.5 4.4v7.1H3zM11.5 4.3 21 3v8.5h-9.5zM3 12.5h7.5v7.1L3 18.5zM11.5 12.5H21V21l-9.5-1.3z" fill="currentColor"/></svg></span>
+          <div><h3 id="ap-win-t">Windows</h3><span class="ap-req">Windows 10 e 11 · 64 bits</span></div>
+        </header>
+        <p class="ap-txt">Word, Excel e PowerPoint → PDF, baixar vídeos por link, OCR e arquivos acima de ${CFG.limiteMb||500} MB.</p>
+        <div class="ap-opcoes">
+          <div class="ap-op">
+            <div class="ap-op-top"><b>Leve</b><span class="ap-peso">278 MB</span></div>
+            <p>Se você quiser, baixa o LibreOffice (grátis) durante a instalação.</p>
+            <a class="go" href="${esc(D.leve||"#")}">Baixar Leve</a>
+          </div>
+          <div class="ap-op">
+            <div class="ap-op-top"><b>Completo</b><span class="ap-peso">637 MB</span></div>
+            <p>Já vem com o LibreOffice. Instala sem internet, bom pra levar no pendrive.</p>
+            <a class="go alt" href="${esc(D.completo||"#")}">Baixar Completo</a>
+          </div>
+        </div>
+        <details class="ap-ajuda"><summary>O Windows mostrou "O Windows protegeu o computador"?</summary>
+          <p>Esse aviso aparece pra qualquer programa novo sem certificado digital pago. Não quer dizer que o arquivo é perigoso, mas também não prova que é o original. Confira antes: no PowerShell, rode <code>Get-FileHash .\\Prisma-Setup-Leve.exe</code> (ou <code>-Completo</code>) e compare com o <b>SHA256SUMS.txt</b> da <a href="${esc(D.pagina||"#")}" target="_blank" rel="noopener">página de versões</a>. Se for igual, clique em <b>Mais informações → Executar assim mesmo</b>. Se for diferente, não execute.</p>
+        </details>
+      </article>
+      ${D.apk?`<article class="ap ap-and" aria-labelledby="ap-and-t">
+        <header class="ap-top">
+          <span class="ap-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="6" y="2.5" width="12" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M10 18.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+          <div><h3 id="ap-and-t">Android</h3><span class="ap-req">Android 8 ou mais novo · 9 MB</span></div>
+        </header>
+        <p class="ap-txt">As ferramentas deste site num app. Tudo é processado no celular: nenhum arquivo sai do aparelho.</p>
+        <div class="ap-baixar">
+          <div class="ap-baixar-txt">
+            <a class="go" href="${esc(D.apk)}">Baixar para Android</a>
+            <p class="ap-mini">Fora da Play Store: o Android pede pra permitir "instalar apps desta fonte".</p>
+          </div>
+          <figure class="ap-qr"><img src="/static/app/android-qr.svg" width="132" height="132" alt="QR Code para baixar o Prisma no celular"><figcaption>No computador? Aponte a câmera do celular.</figcaption></figure>
+        </div>
+        <div class="ap-nota" role="note">
+          <b>Sobre a memória do app</b>
+          <p>Ao salvar ou compartilhar um resultado, o app guarda uma cópia no cache dele. Pra apagar tudo: <b>Configurações → Apps → Prisma → Armazenamento → Limpar cache</b>. Limpar o cache não apaga nada que você já salvou em outro lugar.</p>
+        </div>
+        <details class="ap-ajuda"><summary>Baixou mas não instala?</summary><ol>
+          <li>Abriu este site por um link no WhatsApp, Teams ou Gmail? O download pode ficar parado em "Fazendo o download…": toque em <b>⋮ → Abrir no Chrome</b> e baixe por lá.</li>
+          <li>Abra o arquivo pelo app <b>Arquivos → Downloads</b> e toque em <b>Prisma-Android.apk</b>.</li>
+          <li>Se o Android perguntar, permita que esse app <b>instale apps desconhecidos</b> (Configurações → Apps → Chrome ou Arquivos).</li>
+          <li>Samsung: desligue o <b>Bloqueador automático</b> (Configurações → Segurança e privacidade) durante a instalação.</li>
+          <li>Se aparecer o Play Protect, toque em <b>Mais detalhes → Instalar mesmo assim</b>.</li>
+          <li>"App não instalado"? Desinstale uma versão antiga do Prisma e tente de novo.</li></ol></details>
+      </article>`:""}
     </div>
-    ${D.apk?`<div class="dlcard dlapk"><div class="top"><h3>Prisma para Android</h3><span class="peso">APK</span></div>
-      <div class="apkcorpo"><div>
-      <ul><li class="pro">As mesmas ferramentas deste site, num app que funciona sem abrir o navegador</li><li class="pro">Tudo é processado no celular: nenhum arquivo sai do aparelho</li><li class="contra">Fora da Play Store: o Android pede para permitir "instalar apps desta fonte"</li><li class="contra">Precisa de Android 8 ou mais novo</li></ul>
-      <a class="go" href="${esc(D.apk)}">Baixar para Android</a></div>
-      <figure class="apkqr"><img src="/static/app/android-qr.svg" width="148" height="148" alt="QR Code para baixar o Prisma no celular"><figcaption>No computador? Aponte a câmera do celular aqui: o APK precisa ser baixado <b>no próprio celular</b>.</figcaption></figure></div>
-      <details><summary>Baixou mas não instala?</summary><ol>
-        <li>Abriu este site por um link no WhatsApp, Teams ou Gmail? O download pode ficar parado em "Fazendo o download…": toque em <b>⋮ → Abrir no Chrome</b> e baixe por lá.</li>
-        <li>Abra o arquivo pelo app <b>Arquivos → Downloads</b> e toque em <b>Prisma-Android.apk</b>.</li>
-        <li>Se o Android perguntar, permita que esse app <b>instale apps desconhecidos</b> (Configurações → Apps → Chrome ou Arquivos).</li>
-        <li>Samsung: desligue o <b>Bloqueador automático</b> (Configurações → Segurança e privacidade) durante a instalação.</li>
-        <li>Se aparecer o Play Protect, toque em <b>Mais detalhes → Instalar mesmo assim</b>.</li>
-        <li>"App não instalado"? Desinstale uma versão antiga do Prisma e tente de novo.</li></ol></details></div>`:""}
-    <details><summary>O Windows mostrou "O Windows protegeu o computador"?</summary>
-      <p>Esse aviso aparece pra qualquer programa novo sem certificado digital pago. Não quer dizer que o arquivo é perigoso. Mas também não prova que o arquivo é o original, então confira antes: no PowerShell, rode <code>Get-FileHash .\\Prisma-Setup-Leve.exe</code> (ou <code>-Completo</code>) e compare com o <b>SHA256SUMS.txt</b> da <a href="${esc(D.pagina||"#")}" target="_blank" rel="noopener">página de versões no GitHub</a>. Se for igual, clique em <b>Mais informações → Executar assim mesmo</b>. Se for diferente, não execute. Se preferir não instalar nada, use a versão web, que não tem esse aviso.</p>
-    </details>
   </div></section>`:""}
 
   <section class="band lp-end"><div class="wrap"><h2>Tem um arquivo pra converter?</h2><a class="go cta" href="#converter">Abrir o Prisma</a></div></section>
