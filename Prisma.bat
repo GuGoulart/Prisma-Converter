@@ -62,10 +62,9 @@ exit /b
 :STOP_SERVER
 cls
 echo Encerrando o servidor local do Prisma Converter...
-taskkill /FI "WINDOWTITLE eq Prisma Converter*" /F >nul 2>&1
-for /f "tokens=5" %%a in ('netstat -aon ^| findstr ":5000" ^| findstr "LISTENING"') do (
-    taskkill /PID %%a /F >nul 2>&1
-)
+:: So encerra servidores que respondem como Prisma no /health (qualquer porta).
+:: Nao mata outros programas que usem a porta, nem o navegador.
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\encerrar_prisma.ps1"
 echo.
 echo  =============================================================================
 echo   Servidor encerrado com sucesso!
