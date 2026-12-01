@@ -1,0 +1,11 @@
+# Atualizações automáticas: actions (fixadas por SHA) e pacotes npm da versão web.
+# As dependências Python são travadas com hash (requirements.txt gerado do requirements.in)
+# e auditadas pelo pip-audit no workflow de testes.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
