@@ -27,7 +27,7 @@
 O **Prisma Converter** é um aplicativo desktop local e suíte universal para **conversão de arquivos**, **manipulação avançada de PDFs**, **edição e processamento de áudio e vídeo**, **download de mídia por link** e **criptografia de dados**.
 
 Ao contrário de serviços online comuns, o Prisma opera de forma **100% local no seu computador**:
-* 🛡️ **Privacidade Absoluta:** Seus arquivos nunca saem da sua máquina e não são enviados para servidores externos.
+* 🛡️ **Privacidade:** Seus arquivos não saem da sua máquina. A única exceção é opcional e só acontece se você autorizar (transcrição pelo Google quando a IA local falha) — veja [Privacidade & Segurança](#-privacidade--segurança).
 * ⚡ **Sem Limite de Upload:** Processamento local sem limites de tamanho de arquivo (`MAX_MB = 0`).
 * 🪟 **Janela Nativa de Aplicativo:** Executa em modo janela independente (*App Mode*), sem abas ou barra de URL do navegador.
 
@@ -166,9 +166,23 @@ Prisma-Converter/
 
 ## 🔒 Privacidade & Segurança
 
-* 💻 **Processamento 100% Local:** Nada é enviado para a nuvem; os dados nunca trafegam pela internet pública.
-* 🗑️ **Limpeza Automática:** os arquivos temporários são sobrescritos com zeros e apagados automaticamente (também na inicialização). Em SSDs e pastas sincronizadas na nuvem a sobrescrita não garante que os dados fiquem irrecuperáveis.
-* 🛡️ **Proteção Robusta:** Sanitização rigorosa de nomes de arquivos contra *Path Traversal*, proteção contra *Zip Bombs* e validação de cabeçalhos MIME.
+**Seus arquivos não saem do seu computador** (ou do seu navegador, na versão web). O que acessa a internet, e por quê:
+
+| O quê | Quando | O que é enviado |
+|---|---|---|
+| Modelo de IA da transcrição (Whisper) | Só na 1ª transcrição, depois fica em cache | Nada seu: só o download do modelo (Hugging Face) |
+| Transcrição pelo Google | **Só se você marcar** "Se a IA local falhar, enviar o áudio para o Google" | O áudio, em trechos |
+| Baixar vídeo por link | Quando você usa essa ferramenta | A URL que você colou |
+| Versão web: motores de áudio/vídeo e da transcrição | 1º uso | Nada seu: download do código (jsDelivr), conferido por SHA-256 |
+
+Proteções principais:
+
+* 🛡️ **Arquivos de terceiros:** o Office é aberto com macros bloqueadas e somente leitura; links externos perigosos (template remoto, OLE, imagens remotas) são removidos de DOCX/XLSX/PPTX antes de abrir; zip bombs são recusadas; o LibreOffice roda num perfil isolado por conversão; planilhas geradas nunca contêm fórmulas vindas dos dados; o FFmpeg só lê arquivos locais.
+* 🔐 **Criptografia de arquivos:** AES-256-GCM autenticado (alteração ou senha errada são detectadas). Arquivos `.enc` antigos continuam abrindo.
+* 🌐 **Servidor local:** só responde em `127.0.0.1`, recusa outros sites (Host/Origin + token CSRF) e envia Content-Security-Policy.
+* 📦 **Cadeia de suprimentos:** dependências Python travadas com hash e auditadas (pip-audit), npm audit e bandit no CI, FFmpeg/LibreOffice do instalador conferidos pelo SHA-256 oficial, actions do GitHub fixadas por commit e atestado de proveniência nas releases.
+* 🗑️ **Limpeza automática:** os temporários são sobrescritos com zeros e apagados. Em SSDs e pastas sincronizadas na nuvem a sobrescrita não garante que os dados fiquem irrecuperáveis.
+* 🗂️ **Histórico na versão web:** se você escolher guardar os arquivos (1 h, 24 h ou "Nunca"), eles ficam no navegador sem senha; qualquer pessoa com acesso a esse perfil do computador pode abri-los.
 
 ---
 
