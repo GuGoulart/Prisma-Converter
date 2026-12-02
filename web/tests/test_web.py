@@ -554,3 +554,93 @@ def test_busca_tema_e_idioma(pagina, arquivos):
     assert pagina.evaluate("document.documentElement.lang") == "es"
     assert "Convertir archivo" in pagina.inner_text("h1")
     assert not pagina.erros, pagina.erros
+
+
+# ── Ataques por upload: bomba de pixels, zip bomb, metadados (GPS) ───────────
+def _png_declarando(lado):
+    import struct, zlib
+    ch = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    return (b"\x89PNG\r\n\x1a\n" + ch(b"IHDR", struct.pack(">IIBBBBB", lado, lado, 8, 2, 0, 0, 0))
+            + ch(b"IDAT", zlib.compress(b"\x00" * 64)) + ch(b"IEND", b""))
+
+
+def _b64(dados, nome):
+    return {"b64": base64.b64encode(dados).decode(), "nome": nome}
+
+
+def _resultado_conversao(pagina, r):
+    if r["status"] != 200 or not r["json"].get("job_id"):
+        return None, r["json"].get("erro")
+    job = r["json"]["job_id"]
+    for _ in range(240):
+        st = pagina.evaluate("async (id) => (await (await fetch('/api/converter/status/' + id)).json())", job)
+        if st.get("concluido"):
+            break
+        pagina.wait_for_timeout(250)
+    if st.get("erro"):
+        return None, st["erro"]
+    b64 = pagina.evaluate("""async (u) => { const b = new Uint8Array(await (await fetch(u)).arrayBuffer());
+        let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }""",
+                          st["download_url"])
+    return base64.b64decode(b64), None
+
+
+def test_bomba_de_pixels_recusada(pagina):
+    abrir(pagina)
+    bomba = _b64(_png_declarando(20000), "panorama.png")
+    for url, extra in [("/api/qr/ler", []), ("/api/img/paleta", [("n_cores", "5")])]:
+        r = chamar(pagina, url, [("arquivo", bomba), *extra])
+        assert r["status"] != 200 and "grande demais" in r["json"].get("erro", ""), (url, r)
+    dados, erro = _resultado_conversao(pagina, chamar(pagina, "/api/converter/arquivo", [("arquivo", bomba), ("destino", "jpg")]))
+    assert dados is None and "grande demais" in erro, erro
+
+
+def test_zip_bomb_recusada(pagina):
+    import zipfile
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        with z.open("xl/worksheets/sheet1.xml", "w") as f:
+            for _ in range(48):
+                f.write(b"\x00" * (1 << 20))   # 48 MB que viram ~50 KB
+    assert len(b.getvalue()) < 200_000
+    abrir(pagina)
+    r = chamar(pagina, "/api/data/mesclar-planilhas", [("arquivos", _b64(b.getvalue(), "a.xlsx")), ("arquivos", _b64(b.getvalue(), "b.xlsx")), ("formato", "csv")])
+    assert r["status"] != 200 and "ZIP suspeito" in r["json"].get("erro", ""), r
+
+
+def test_foto_convertida_sai_sem_gps(pagina):
+    from PIL import Image
+    img = Image.new("RGB", (64, 48), (40, 90, 200))
+    ex = Image.Exif()
+    ex[0x0110] = "iPhone 15 Pro"
+    ex[0x8825] = {1: "N", 2: (34.0, 0.0, 25.56), 3: "W", 4: (118.0, 25.0, 55.2)}
+    b = io.BytesIO()
+    img.save(b, "JPEG", exif=ex.tobytes())
+    abrir(pagina)
+    for destino in ("png", "webp", "pdf"):
+        dados, erro = _resultado_conversao(pagina, chamar(pagina, "/api/converter/arquivo", [("arquivo", _b64(b.getvalue(), "porta.jpg")), ("destino", destino)]))
+        assert erro is None, (destino, erro)
+        assert b"iPhone 15 Pro" not in dados and b"GPS" not in dados, destino
+
+
+@pytest.mark.skipif(not shutil.which("ffprobe"), reason="FFmpeg local necessário")
+def test_video_sai_sem_localizacao(pagina, arquivos):
+    import json as _j
+    v = os.path.join(arquivos, "passeio.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=1:size=160x120:rate=10",
+                    "-metadata", "location=+34.0071-118.4320/", "-metadata", "make=Apple", "-metadata", "model=iPhone 15 Pro",
+                    "-movflags", "use_metadata_tags", "-pix_fmt", "yuv420p", v], check=True)
+    abrir(pagina)
+    for fmt in ("mkv", "mp4"):
+        r = chamar(pagina, "/api/video/converter", [("arquivo", arq(arquivos, "passeio.mp4")), ("formato", fmt)])
+        assert r["status"] == 200 and r["json"].get("url_download"), r
+        b64 = pagina.evaluate("""async (u) => { const b = new Uint8Array(await (await fetch(u)).arrayBuffer());
+            let s = ""; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }""",
+                              r["json"]["url_download"])
+        p = os.path.join(arquivos, "saida." + fmt)
+        open(p, "wb").write(base64.b64decode(b64))
+        tags = _j.loads(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags", "-of", "json", p],
+                                       capture_output=True, text=True).stdout or "{}").get("format", {}).get("tags", {})
+        vaz = {k: x for k, x in tags.items() if "location" in k.lower() or k.lower() in ("make", "model")}
+        assert vaz == {}, (fmt, vaz)

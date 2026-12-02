@@ -19,9 +19,18 @@ TMP = tempfile.mkdtemp(prefix="prisma_sec18_")
 
 class TestFFmpegEndurecido(unittest.TestCase):
     def test_insere_whitelist_antes_de_cada_entrada(self):
-        cmd = endurecer_ffmpeg(["ffmpeg", "-y", "-i", "a.wav", "-i", "b.wav", "out.mp3"])
+        cmd = endurecer_ffmpeg(["ffmpeg", "-y", "-i", "a.wav", "-i", "b.wav", "out.mp3"], metadados=None)
         self.assertEqual(cmd, ["ffmpeg", "-y", "-protocol_whitelist", "file,pipe", "-i", "a.wav",
                                "-protocol_whitelist", "file,pipe", "-i", "b.wav", "out.mp3"])
+
+    def test_metadados_de_local_sao_apagados(self):
+        cmd = endurecer_ffmpeg(["ffmpeg", "-y", "-i", "a.mp4", "out.mp4"])
+        self.assertEqual(cmd[-1], "out.mp4")
+        self.assertIn("location=", cmd)
+        self.assertNotIn("-map_metadata", cmd)
+        cmd = endurecer_ffmpeg(["ffmpeg", "-y", "-i", "a.mp4", "out.mp4"], metadados="tudo")
+        self.assertEqual(cmd[cmd.index("-map_metadata") + 1], "-1")
+        self.assertLess(cmd.index("-map_metadata"), cmd.index("out.mp4"))
         self.assertEqual(endurecer_ffmpeg(["ffprobe", "-v", "error", "x.mp4"])[1:3], ["-protocol_whitelist", "file,pipe"])
         self.assertEqual(endurecer_ffmpeg(["outro", "-i", "x"]), ["outro", "-i", "x"])
 

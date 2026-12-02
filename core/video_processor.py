@@ -29,7 +29,7 @@ def obter_duracao_video(caminho: str) -> float:
             "-of", "default=noprint_wrappers=1:nokey=1",
             caminho
         ]
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=10)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=10)
         if res.returncode == 0 and res.stdout.strip():
             return float(res.stdout.strip())
     except Exception as e:
@@ -38,7 +38,7 @@ def obter_duracao_video(caminho: str) -> float:
     # 2. Fallback com ffmpeg -i
     try:
         cmd = ["ffmpeg", "-i", caminho]
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=10)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=10)
         match = re.search(r"Duration:\s*(\d+):(\d+):(\d+\.\d+)", res.stderr)
         if match:
             h, m, s = match.groups()
@@ -66,7 +66,7 @@ def converter_mp4_para_mp3(caminho_in: str, caminho_out: str, bitrate: str = "19
             caminho_out
         ]
         log.info(f"[mp4_to_mp3] Executando: {' '.join(cmd)}")
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=300)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=300)
 
         if res.returncode == 0 and os.path.exists(caminho_out) and os.path.getsize(caminho_out) > 0:
             return True, ""
@@ -113,7 +113,7 @@ def converter_mp4_para_gif(
         ]
 
         log.info(f"[mp4_to_gif] Executando: {' '.join(cmd)}")
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=300)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=300)
 
         if res.returncode == 0 and os.path.exists(caminho_out) and os.path.getsize(caminho_out) > 0:
             return True, ""
@@ -143,7 +143,7 @@ def converter_formato_video(caminho_in: str, caminho_out: str, formato_saida: st
     try:
         cmd = ["ffmpeg", "-y", "-i", caminho_in, *escala, *codec_args, caminho_out]
         log.info(f"[converter_formato_video] Executando: {' '.join(cmd)}")
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=600)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=600)
 
         if res.returncode == 0 and os.path.exists(caminho_out) and os.path.getsize(caminho_out) > 0:
             return True, ""
@@ -174,7 +174,7 @@ def compressor_video(caminho_in: str, caminho_out: str, nivel: str = "medio", qu
     try:
         cmd = ["ffmpeg", "-y", "-i", caminho_in, *args, caminho_out]
         log.info(f"[compressor_video] Executando ({nivel}): {' '.join(cmd)}")
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=600)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=600)
 
         if res.returncode == 0 and os.path.exists(caminho_out) and os.path.getsize(caminho_out) > 0:
             return True, ""
@@ -189,7 +189,7 @@ def remover_audio_video(caminho_in: str, caminho_out: str) -> tuple[bool, str]:
     try:
         cmd = ["ffmpeg", "-y", "-i", caminho_in, "-an", "-c:v", "copy", caminho_out]
         log.info(f"[remover_audio_video] Executando: {' '.join(cmd)}")
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=120)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=120)
 
         if res.returncode == 0 and os.path.exists(caminho_out) and os.path.getsize(caminho_out) > 0:
             return True, ""
@@ -207,7 +207,7 @@ def capturar_foto_video(caminho_in: str, caminho_out: str, tempo: float = 1.0) -
 
         cmd = ["ffmpeg", "-y", "-ss", str(tempo), "-i", caminho_in, "-vframes", "1", "-q:v", "2", caminho_out]
         log.info(f"[capturar_foto_video] Executando ({tempo}s): {' '.join(cmd)}")
-        res = subprocess.run(endurecer_ffmpeg(cmd), capture_output=True, text=True, timeout=60)
+        res = subprocess.run(endurecer_ffmpeg(cmd, metadados="tudo"), capture_output=True, text=True, timeout=60)
 
         if res.returncode == 0 and os.path.exists(caminho_out) and os.path.getsize(caminho_out) > 0:
             return True, ""

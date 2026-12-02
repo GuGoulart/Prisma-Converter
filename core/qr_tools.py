@@ -73,6 +73,9 @@ def ler_qrcode(caminho_imagem: str) -> list:
         raise FileNotFoundError(f"Arquivo não encontrado: {caminho_imagem}")
 
     codigos = []
+    # Bomba de pixels: confere as dimensões pelo cabeçalho antes de o OpenCV decodificar
+    from core.imagens import checar_pixels
+    checar_pixels(caminho_imagem)
 
     # 1. Método Primário: OpenCV (Nativo em Python/C++, sem dependência de DLLs do zbar no Windows)
     try:
@@ -103,7 +106,8 @@ def ler_qrcode(caminho_imagem: str) -> list:
             from pyzbar.pyzbar import decode
             from PIL import Image
 
-            img_pil = Image.open(caminho_imagem)
+            from core.imagens import abrir as abrir_imagem
+            img_pil = abrir_imagem(caminho_imagem)
             if img_pil.mode not in ("RGB", "L"):
                 img_pil = img_pil.convert("RGB")
 

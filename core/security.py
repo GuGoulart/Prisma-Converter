@@ -413,9 +413,19 @@ def verificar_zip_bomb(caminho_zip: str, ext: str = "zip") -> bool:
 FFMPEG_PROTOCOLOS = "file,pipe"
 
 
-def endurecer_ffmpeg(cmd: list) -> list:
+# Metadados que expõem quem gravou e onde (o FFmpeg copia tudo por padrão)
+_TAGS_LOCAL = ("location", "location-eng", "com.apple.quicktime.location.ISO6709",
+               "com.apple.quicktime.location.accuracy.horizontal", "com.android.capture.fps")
+
+
+def endurecer_ffmpeg(cmd: list, metadados: str = "local") -> list:
     """Insere -protocol_whitelist antes de cada entrada (-i) de um comando ffmpeg,
-    ou logo após o executável no ffprobe (que recebe a entrada como último argumento)."""
+    ou logo após o executável no ffprobe (que recebe a entrada como último argumento).
+
+    metadados (só ffmpeg com arquivo de saída):
+      "local" — apaga as tags de localização (áudio: artista/título continuam)
+      "tudo"  — não copia nenhum metadado (vídeo: GPS, marca/modelo do celular, data)
+    """
     if not cmd:
         return cmd
     exe = os.path.basename(str(cmd[0])).lower()
@@ -428,6 +438,13 @@ def endurecer_ffmpeg(cmd: list) -> list:
         if arg == "-i":
             saida += ["-protocol_whitelist", FFMPEG_PROTOCOLOS]
         saida.append(arg)
+    ultimo = str(saida[-1])
+    tem_saida = "-i" in saida and ultimo != "-" and not ultimo.startswith("-") and saida[-2] != "-i"
+    if tem_saida and metadados in ("local", "tudo"):
+        extra = ["-map_metadata", "-1"] if metadados == "tudo" else []
+        for tag in _TAGS_LOCAL:
+            extra += ["-metadata", f"{tag}="]
+        saida = saida[:-1] + extra + saida[-1:]
     return saida
 
 

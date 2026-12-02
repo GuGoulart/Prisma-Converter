@@ -162,7 +162,74 @@ export async function zipar(itens, { senha = null } = {}) {
 }
 
 /** Imagem (Blob) → canvas, com suporte a HEIC via heic2any. */
+/* Bomba de pixels: um PNG de 1 MB pode declarar 20.000 × 20.000 px e ocupar gigabytes
+   ao ser decodificado. As dimensões são lidas do CABEÇALHO antes de decodificar. */
+export const LIMITE_PIXELS = 120_000_000;
+export async function dimensoesImagem(arquivo) {
+    const b = new Uint8Array(await arquivo.slice(0, 512 * 1024).arrayBuffer());
+    const dv = new DataView(b.buffer);
+    const u16 = (o, le) => dv.getUint16(o, le), u32 = (o, le) => dv.getUint32(o, le);
+    const txt = (o, n) => String.fromCharCode(...b.subarray(o, o + n));
+    try {
+        if (b[0] === 0x89 && txt(1, 3) === "PNG") return [u32(16), u32(20)];
+        if (txt(0, 3) === "GIF") return [u16(6, true), u16(8, true)];
+        if (txt(0, 2) === "BM") return [u32(18, true), Math.abs(dv.getInt32(22, true))];
+        if (txt(0, 4) === "RIFF" && txt(8, 4) === "WEBP") {
+            const t = txt(12, 4);
+            if (t === "VP8X") return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
+            if (t === "VP8L") { const v = u32(21, true); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; }
+            if (t === "VP8 ") return [u16(26, true) & 0x3fff, u16(28, true) & 0x3fff];
+        }
+        if (b[0] === 0xff && b[1] === 0xd8) {               // JPEG: procura o marcador SOF
+            for (let i = 2; i + 9 < b.length;) {
+                if (b[i] !== 0xff) { i++; continue; }
+                const m = b[i + 1];
+                if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) return [u16(i + 7), u16(i + 5)];
+                i += 2 + u16(i + 2);
+            }
+        }
+        if (txt(4, 4) === "ftyp") {                          // HEIC/HEIF: maior caixa "ispe"
+            let max = null;
+            for (let i = 0; i + 16 < b.length; i++) if (b[i] === 0x69 && txt(i, 4) === "ispe") {
+                const w = u32(i + 8), h = u32(i + 12); if (!max || w * h > max[0] * max[1]) max = [w, h];
+            }
+            if (max) return max;
+        }
+    } catch { /* cabeçalho truncado: o decodificador do navegador decide */ }
+    return null;
+}
+export async function checarPixels(arquivo) {
+    const d = await dimensoesImagem(arquivo);
+    if (d && d[0] * d[1] > LIMITE_PIXELS)
+        throw new ErroUsuario(`A imagem é grande demais: tem ${Math.round(d[0] * d[1] / 1e6)} megapixels ` +
+            `(${d[0].toLocaleString("pt-BR")} × ${d[1].toLocaleString("pt-BR")} px). O limite do Prisma é ` +
+            `${LIMITE_PIXELS / 1e6} megapixels, para proteger o aparelho de arquivos-bomba.`);
+}
+
+/* Zip bomb: XLSX/DOCX/PPTX são ZIPs; 42 KB podem virar 100 GB ao descompactar.
+   Confere o diretório central (só cabeçalhos) antes de entregar à biblioteca.
+   Mesmos limites do app Windows (core/security.py). */
+const ZIP_MAX_TOTAL = 512 * 1024 * 1024, ZIP_MAX_ENTRADAS = 10000, ZIP_MAX_RAZAO = 200, ZIP_MIN_ANALISE = 10 * 1024 * 1024;
+export function checarZip(bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let eocd = -1;
+    for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    if (eocd < 0) throw new ErroUsuario("O arquivo não é um documento válido (o ZIP interno está corrompido).");
+    const n = dv.getUint16(eocd + 10, true);
+    if (n > ZIP_MAX_ENTRADAS) throw new ErroUsuario("Arquivo ZIP suspeito: tem arquivos internos demais.");
+    let p = dv.getUint32(eocd + 16, true), total = 0;
+    for (let k = 0; k < n && p + 46 <= bytes.length; k++) {
+        if (dv.getUint32(p, true) !== 0x02014b50) break;
+        const comp = dv.getUint32(p + 20, true), real = dv.getUint32(p + 24, true);
+        total += real;
+        if (total > ZIP_MAX_TOTAL || (real > ZIP_MIN_ANALISE && real / Math.max(comp, 1) > ZIP_MAX_RAZAO))
+            throw new ErroUsuario("Arquivo ZIP suspeito: o tamanho descompactado excede o limite permitido.");
+        p += 46 + dv.getUint16(p + 28, true) + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+    }
+}
+
 export async function carregarImagem(arquivo) {
+    await checarPixels(arquivo);
     let blob = arquivo;
     if (["heic", "heif"].includes(ext(arquivo.name))) {
         const heic2any = (await import("heic2any")).default;

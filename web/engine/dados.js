@@ -2,7 +2,7 @@
  * dados.js — Conversões de documentos/planilhas/imagens e utilitários de arquivo no navegador.
  * Espelha core/converter.py, core/file_tools.py, core/qr_tools.py e core/image_tools.py.
  */
-import { ErroUsuario, ext, base, bytesDe, zipar, carregarImagem, canvasDe, canvasParaBlob, formatarTamanho } from "./util.js";
+import { ErroUsuario, ext, base, bytesDe, zipar, carregarImagem, canvasDe, canvasParaBlob, formatarTamanho, checarZip } from "./util.js";
 import * as PDF from "./pdf.js";
 
 const IMAGENS = ["png", "jpg", "jpeg", "webp", "heic"];
@@ -52,6 +52,7 @@ export async function lerTabela(arquivo) {
         const texto = decodificarTexto(bytes);
         wb = X.read(texto, { type: "string", FS: detectarSeparador(texto), raw: true });
     } else {
+        if (bytes[0] === 0x50 && bytes[1] === 0x4b) checarZip(bytes);   // XLSX é um ZIP: zip bomb
         wb = X.read(bytes, { type: "array" });
     }
     const ws = wb.Sheets[wb.SheetNames[0]];

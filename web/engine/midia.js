@@ -39,7 +39,25 @@ export function preCarregar() { obterFFmpeg().catch(() => {}); }
  * Executa o FFmpeg em fila (uma tarefa por vez).
  * entradas: { "nome_no_fs": File|Uint8Array }  saidas: ["arquivo.ext", ...]
  */
+/* Metadados que expõem quem gravou e onde (o FFmpeg copia tudo por padrão):
+   vídeo sai sem nenhum (GPS, marca/modelo do celular, data); áudio só perde a localização. */
+const TAGS_LOCAL = ["location", "location-eng", "com.apple.quicktime.location.ISO6709",
+    "com.apple.quicktime.location.accuracy.horizontal", "com.android.capture.fps"];
+const EXT_VIDEO = ["mp4", "mkv", "avi", "mov", "webm", "gif", "m4v"];
+function semMetadados(args, saidas) {
+    const out = [...args];
+    for (const s of saidas) {
+        const i = out.lastIndexOf(s);
+        if (i <= 0) continue;
+        const extra = EXT_VIDEO.includes(ext(s)) ? ["-map_metadata", "-1"] : [];
+        for (const t of TAGS_LOCAL) extra.push("-metadata", `${t}=`);
+        out.splice(i, 0, ...extra);
+    }
+    return out;
+}
+
 export function rodar(args, entradas, saidas, { progresso } = {}) {
+    args = semMetadados(args, saidas);
     const tarefa = _fila.then(async () => {
         const ff = await obterFFmpeg();
         _logs = [];

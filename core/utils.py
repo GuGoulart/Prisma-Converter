@@ -80,6 +80,10 @@ MAX_HISTORICO = 20
 def erro_seguro(e):
     """Sanitiza mensagens de erro internas para não expor paths ou detalhes do servidor."""
     msg = str(e or "")
+    if "decompression bomb" in msg.lower():
+        from core.imagens import LIMITE_PIXELS
+        return (f"A imagem é grande demais (mais de {LIMITE_PIXELS // 1_000_000} megapixels). "
+                "O limite existe para proteger o computador de arquivos-bomba.")
     if "Poppler" in msg or "tesseract" in msg or "ghostscript" in msg:
         return "Erro no processamento interno do servidor."
     msg = _RE_CAMINHO.sub("[arquivo]", msg)

@@ -8,6 +8,7 @@ log = logging.getLogger(__name__)
 import fitz
 
 from core.ooxml_sanitizer import sanitizar_ooxml
+from core.imagens import abrir as abrir_imagem
 from PIL import Image
 
 try:
@@ -895,7 +896,7 @@ def pdf_para_csv(entrada: str, saida: str):
 # ─── Imagem → PDF ────────────────────────────────────────────
 
 def imagem_para_pdf(entrada, saida):
-    img = Image.open(entrada)
+    img = abrir_imagem(entrada)
     if img.mode in ("RGBA", "LA", "P"): img = img.convert("RGB")
     img.save(saida, "PDF", resolution=150)
 
@@ -903,11 +904,11 @@ def imagem_para_pdf(entrada, saida):
 # ─── PNG ↔ JPG ────────────────────────────────────────────────
 
 def png_para_jpg(entrada, saida):
-    img = Image.open(entrada).convert("RGB")
+    img = abrir_imagem(entrada).convert("RGB")
     img.save(saida, "JPEG", quality=92)
 
 def jpg_para_png(entrada, saida):
-    img = Image.open(entrada).convert("RGBA")
+    img = abrir_imagem(entrada).convert("RGBA")
     img.save(saida, "PNG")
 
 
@@ -1082,7 +1083,7 @@ def imagem_para_txt_ocr(entrada: str, saida: str):
     # pyrefly: ignore [missing-import]
     try: import pytesseract
     except ImportError: raise RuntimeError("pytesseract não instalado.")
-    img = Image.open(entrada).convert("RGB")
+    img = abrir_imagem(entrada).convert("RGB")
     texto = pytesseract.image_to_string(img, lang="por+eng")
     with open(saida, "w", encoding="utf-8") as f:
         f.write(texto)
@@ -1107,19 +1108,19 @@ def pdf_para_txt_ocr(entrada: str, saida: str):
 
 # ─── WEBP / HEIC ────────────────────────────────────────────────
 def imagem_para_webp(entrada, saida):
-    img = Image.open(entrada).convert("RGBA")
+    img = abrir_imagem(entrada).convert("RGBA")
     img.save(saida, "WEBP", quality=92)
 
 def imagem_para_heic(entrada, saida):
-    img = Image.open(entrada).convert("RGB")
+    img = abrir_imagem(entrada).convert("RGB")
     img.save(saida, "HEIF", quality=92)  # pillow-heif registra o formato como "HEIF"
 
 def heic_para_png(entrada, saida):
-    img = Image.open(entrada).convert("RGBA")
+    img = abrir_imagem(entrada).convert("RGBA")
     img.save(saida, "PNG")
 
 def heic_para_jpg(entrada, saida):
-    img = Image.open(entrada).convert("RGB")
+    img = abrir_imagem(entrada).convert("RGB")
     img.save(saida, "JPEG", quality=92)
 
 

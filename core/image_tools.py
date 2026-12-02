@@ -9,6 +9,8 @@ import logging
 log = logging.getLogger(__name__)
 
 
+from core.imagens import abrir as abrir_imagem, checar_pixels
+
 def extrair_paleta(caminho_imagem: str, n_cores: int = 8, tolerancia: int = 32) -> list:
     """
     Extrai as cores dominantes de uma imagem.
@@ -23,6 +25,7 @@ def extrair_paleta(caminho_imagem: str, n_cores: int = 8, tolerancia: int = 32) 
     """
     if not os.path.exists(caminho_imagem):
         raise FileNotFoundError(f"Arquivo não encontrado: {caminho_imagem}")
+    checar_pixels(caminho_imagem)   # bomba de pixels: antes de qualquer decodificação
 
     paleta = []
 
@@ -31,7 +34,7 @@ def extrair_paleta(caminho_imagem: str, n_cores: int = 8, tolerancia: int = 32) 
         import extcolors
         from PIL import Image
 
-        img = Image.open(caminho_imagem)
+        img = abrir_imagem(caminho_imagem)
         if img.mode == "RGBA":
             bg = Image.new("RGB", img.size, (255, 255, 255))
             bg.paste(img, mask=img.split()[3])
@@ -78,7 +81,7 @@ def extrair_paleta(caminho_imagem: str, n_cores: int = 8, tolerancia: int = 32) 
     if not paleta:
         try:
             from PIL import Image
-            img = Image.open(caminho_imagem).convert("RGB")
+            img = abrir_imagem(caminho_imagem).convert("RGB")
             img.thumbnail((200, 200))
             img_quant = img.quantize(colors=n_cores, method=Image.Quantize.FASTOCTREE)
             palette_colors = img_quant.getpalette()

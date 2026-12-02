@@ -509,6 +509,7 @@ function cartaoDeErro(err,ctx,arquivos=[]){
   if(/senha incorreta|wrong password|invalid password|adulterado/i.test(msg)) return ERRS.senha();
   if(ctx==="conv"&&/encrypt|criptograf|protegido por senha|password/i.test(msg)) return ERRS.protegido(nome);
   if(/0 bytes|arquivo vazio|empty file/i.test(msg)) return ERRS.vazio(nome);
+  if(/grande demais|arquivos-bomba|ZIP suspeito|excede o limite/i.test(msg)) return {title:"Arquivo recusado por segurança",msg,code:"limite_seguranca"};
   if(/corromp|inválid|invalid|não parece|não é um|não foi possível ler|cannot open|failed to open/i.test(msg))
     return {title:"Não deu pra ler o arquivo",msg,code:"leitura_falhou"};
   return ERRO_GERAL(msg);
@@ -1078,6 +1079,8 @@ async function doHash(host,alg){
 function doPalette(host){
   const f=S.files[0], url=URL.createObjectURL(f), img=new Image();
   img.onload=()=>{
+    // Bomba de pixels: as dimensões já vêm do cabeçalho; decodificar (drawImage) só se couber
+    if(img.naturalWidth*img.naturalHeight>120e6){URL.revokeObjectURL(url);host.innerHTML=failBox({title:"Arquivo recusado por segurança",msg:`A imagem é grande demais: tem ${Math.round(img.naturalWidth*img.naturalHeight/1e6)} megapixels. O limite do Prisma é 120 megapixels, para proteger o aparelho de arquivos-bomba.`,code:"imagem_grande_demais"});return;}
     const c=document.createElement("canvas"), W=64, H=Math.max(1,Math.round(64*img.height/img.width));
     c.width=W;c.height=H;const x=c.getContext("2d");x.drawImage(img,0,0,W,H);
     const px=x.getImageData(0,0,W,H).data, buckets={};
