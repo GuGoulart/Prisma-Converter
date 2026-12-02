@@ -368,6 +368,13 @@ const langSeg=()=>`<div class="lseg" role="group" aria-label="Idioma" data-noi18
    Mesmo formato do I18N_ROWS: [português, inglês, espanhol]. */
 const I18N_EXTRA=[
  ["No histórico","In history","En el historial"],
+ ["Pesado demais para este aparelho","Too heavy for this device","Demasiado pesado para este dispositivo"],
+ ["O celular ficou sem memória para processar este arquivo. Tente uma resolução menor (720p ou 480p) ou um arquivo mais curto.","The phone ran out of memory processing this file. Try a lower resolution (720p or 480p) or a shorter file.","El celular se quedó sin memoria al procesar este archivo. Prueba una resolución menor (720p o 480p) o un archivo más corto."],
+ ["O navegador ficou sem memória para processar este arquivo. Tente uma resolução menor (720p ou 480p) ou um arquivo mais curto.","The browser ran out of memory processing this file. Try a lower resolution (720p or 480p) or a shorter file.","El navegador se quedó sin memoria al procesar este archivo. Prueba una resolución menor (720p o 480p) o un archivo más corto."],
+ ["Este arquivo é um vídeo. Use a seção","This file is a video. Use the","Este archivo es un video. Usa la sección"],
+ [", que converte, comprime e extrai o áudio.","section, which converts, compresses and extracts the audio.",", que convierte, comprime y extrae el audio."],
+ ["Este arquivo é um áudio. Use a seção","This file is audio. Use the","Este archivo es un audio. Usa la sección"],
+ [", que converte, corta e junta áudios.","section, which converts, trims and joins audio.",", que convierte, corta y une audios."],
  ["Política de privacidade","Privacy policy","Política de privacidad"],
  ["Segurança","Security","Seguridad"],
  ["Tudo roda no seu navegador. Nenhum arquivo sai do aparelho.","Everything runs in your browser. No file leaves your device.","Todo funciona en tu navegador. Ningún archivo sale de tu dispositivo."],
@@ -521,6 +528,7 @@ function cartaoDeErro(err,ctx,arquivos=[]){
   if(/senha incorreta|wrong password|invalid password|adulterado/i.test(msg)) return ERRS.senha();
   if(ctx==="conv"&&/encrypt|criptograf|protegido por senha|password/i.test(msg)) return ERRS.protegido(nome);
   if(/0 bytes|arquivo vazio|empty file/i.test(msg)) return ERRS.vazio(nome);
+  if(/sem memória/i.test(msg)) return {title:"Pesado demais para este aparelho",msg,code:"sem_memoria"};
   if(/grande demais|arquivos-bomba|ZIP suspeito|excede o limite/i.test(msg)) return {title:"Arquivo recusado por segurança",msg,code:"limite_seguranca"};
   if(/corromp|inválid|invalid|não parece|não é um|não foi possível ler|cannot open|failed to open/i.test(msg))
     return {title:"Não deu pra ler o arquivo",msg,code:"leitura_falhou"};
@@ -674,6 +682,8 @@ function motivoSemConversao(e){
       ? `Converter arquivos .${esc(e)} precisa do Office/LibreOffice, então só funciona no ${LINK_WINDOWS}.`
       : esc(CFG.motivoSemMotor||"Esta conversão precisa do Microsoft Office ou do LibreOffice (gratuito).");
   }
+  if(["mp4","mkv","avi","mov","webm","m4v","3gp","flv","wmv"].includes(e)) return `Este arquivo é um vídeo. Use a seção <a href="#video">Vídeo</a>, que converte, comprime e extrai o áudio.`;
+  if(["mp3","wav","m4a","aac","ogg","opus","flac","wma"].includes(e)) return `Este arquivo é um áudio. Use a seção <a href="#audio">Áudio</a>, que converte, corta e junta áudios.`;
   return `O Prisma ainda não converte arquivos .${esc(e)}. Veja abaixo os formatos aceitos.`;
 }
 

@@ -68,7 +68,16 @@ export function rodar(args, entradas, saidas, { progresso } = {}) {
                 const d = entradas[nome];
                 await ff.writeFile(nome, d instanceof Uint8Array ? d : new Uint8Array(await d.arrayBuffer()));
             }
-            const codigo = await ff.exec(["-hide_banner", "-y", ...args]);
+            let codigo;
+            try {
+                codigo = await ff.exec(["-hide_banner", "-y", ...args]);
+            } catch (e) {
+                // "Aborted()": o WebAssembly ficou sem memória. Esse motor morreu; o próximo uso cria outro.
+                try { ff.terminate(); } catch { /* já encerrado */ }
+                _ffmpeg = null;
+                const onde = ehCelular() ? "O celular" : "O navegador";
+                throw new ErroUsuario(`${onde} ficou sem memória para processar este arquivo. Tente uma resolução menor (720p ou 480p) ou um arquivo mais curto.`, 500);
+            }
             const resultado = {};
             for (const s of saidas) {
                 try { resultado[s] = await ff.readFile(s); } catch { resultado[s] = null; }
@@ -269,6 +278,12 @@ export async function converterVideo(arquivo, formato = "mp4", opts, resolucao =
     else codec = ["-c:v", "libx264", "-preset", PRESET(), "-crf", "23", "-c:a", "aac"];
     const escala = [480, 720, 1080].includes(resolucao) ? ["-vf", `scale=-2:'min(ih,${resolucao})'`] : [];
     const ent = nomeEntrada(arquivo), sai = `out.${formato}`;
+    // Sem mudar a resolução, MP4/MKV/MOV/M4V só trocam o "envelope": copia o vídeo e o áudio
+    // como estão (instantâneo e sem estourar a memória). Se os codecs não couberem, recodifica.
+    if (!escala.length && ["mp4", "mkv", "mov", "m4v"].includes(formato)) {
+        const r = await rodar(["-i", ent, "-c", "copy", sai], { [ent]: arquivo }, [sai], opts);
+        if (r.ok) return { dados: r.saidas[sai], nome: `${base(arquivo.name)}_converted.${formato}` };
+    }
     const { dados } = await executar(["-i", ent, ...escala, ...codec, sai], { [ent]: arquivo }, sai, opts);
     return { dados, nome: `${base(arquivo.name)}_converted.${formato}` };
 }

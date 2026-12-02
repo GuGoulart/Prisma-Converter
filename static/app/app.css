@@ -511,7 +511,7 @@ body.landing main{max-width:none;padding:0}
 main{max-width:1720px}
 .wrap{max-width:1640px;padding:0 max(4vw,16px)}
 .lp-hero h1{font-size:clamp(36px,5vw,84px)}
-.work.conv{grid-template-columns:minmax(250px,360px) minmax(0,1fr)}
+@media (min-width:901px){.work.conv{grid-template-columns:minmax(250px,360px) minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){.ill g{transition:none}}
 /* Formatos de saída na cor do tema; o escolhido ganha o destaque */
 .swatches .sw{background:var(--blue);color:var(--cream);box-shadow:none}
@@ -572,3 +572,8 @@ main{max-width:1720px}
 @media (pointer:coarse) and (max-width:960px){.ap-and{order:-1}}
 
 .side-foot .local a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+/* App Android: sem destaque de toque, sem selecionar textos da interface e sem "puxar" a página além do fim */
+html.app{-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+html.app body{overscroll-behavior:none}
+html.app :is(button,nav,a,.sw,.file,.side-foot,.tpick,.hero,.panel>.t,label){-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
