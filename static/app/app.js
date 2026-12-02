@@ -292,11 +292,14 @@ function applySkin(){
 }
 let popBtn=null;
 function openPop(btn){
-  const pop=$("#tpop"); renderThemeList(); pop.classList.add("on");
-  const r=btn.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight;
+  const pop=$("#tpop"); renderThemeList(); pop.style.maxHeight=""; pop.classList.add("on");
+  const r=btn.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight, H=innerHeight;
   let left=Math.min(Math.max(8,r.left),innerWidth-w-8); if(r.left>innerWidth/2) left=Math.max(8,r.right-w);
-  let top=r.bottom+8; if(top+h>innerHeight-8) top=Math.max(8,r.top-h-8);
-  pop.style.left=left+"px"; pop.style.top=top+"px";
+  // Abaixo do botão se couber; senão acima; senão onde houver mais espaço, com rolagem interna.
+  let top=r.bottom+8;
+  if(top+h>H-8){ if(r.top-h-8>=8) top=r.top-h-8; else if(H-r.bottom<r.top) top=8; }
+  const maxH=top<r.top?Math.min(H-16,r.top-16):H-top-8;
+  pop.style.left=left+"px"; pop.style.top=top+"px"; pop.style.maxHeight=Math.max(160,maxH)+"px";
   if(popBtn) popBtn.setAttribute("aria-expanded","false");
   popBtn=btn; btn.setAttribute("aria-expanded","true");
   const cur=pop.querySelector('[aria-pressed="true"]'); if(cur) cur.focus();
@@ -555,7 +558,7 @@ function vInicio(){
     <a class="brand" href="#inicio" aria-label="Prisma, início"><span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 4 36 34H4z" fill="var(--pink)"/><path d="M20 4 36 34H20z" fill="var(--cream)"/><path d="M20 4 28 34H20z" class="f3"/></svg></span>Prisma</a>
     <nav class="lp-links" aria-label="Nesta página"><button type="button" data-jump="lp-tools">Ferramentas</button><button type="button" data-jump="lp-how">Como funciona</button><button type="button" data-jump="lp-priv">Privacidade</button>${WEB?'<button type="button" data-jump="lp-dl">Apps</button>':""}</nav>
     ${tpickBtn()}
-    <a class="go cta" href="#converter">Abrir o Prisma</a>
+    <a class="go cta lp-topcta" href="#converter">Abrir o Prisma</a>
   </div></header>
 
   <section class="band lp-hero"><div class="wrap">

@@ -163,7 +163,7 @@ mark{background:color-mix(in srgb,var(--pink) 45%,transparent);color:inherit;bor
 .tpop-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
 .tpop-h b{font-family:var(--display);font-size:16px}
 .tpop-h span{font-size:14px;color:var(--soft)}
-.tpop{max-height:calc(100vh - 16px);overflow:auto}
+.tpop{max-height:calc(100vh - 16px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .tlist{display:grid;gap:12px}
 .tgl{display:block;font-size:13px;font-weight:700;color:var(--soft);margin-bottom:6px}
 .tg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -386,6 +386,9 @@ body.landing main{max-width:none;padding:0}
 .lp-top{position:sticky;top:0;z-index:30;background:var(--bg);border-bottom:2px solid var(--ink)}
 .lp-top .wrap{display:flex;align-items:center;gap:8px 24px;min-height:72px;flex-wrap:wrap}
 .lp-top .brand{padding:0;color:var(--ink)}
+.lp-top .wrap{flex-wrap:nowrap}
+.lp-top .lp-topcta{padding:10px 18px;font-size:15px;min-height:44px}
+@media (max-width:600px){.lp-top .lp-topcta{display:none}.lp-top .wrap{min-height:60px}}
 .lp-links{display:flex;gap:4px;margin-left:auto}
 .lp-links button{background:none;border:0;font-weight:700;padding:10px 12px;min-height:44px;cursor:pointer;border-radius:3px}
 .lp-links button:hover{background:color-mix(in srgb,var(--ink) 8%,transparent)}
