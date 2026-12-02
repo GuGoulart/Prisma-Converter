@@ -430,8 +430,10 @@ body.landing main{max-width:none;padding:0}
 .lp-end h2{font-size:clamp(28px,3.6vw,44px);margin-bottom:24px}
 .lp-end .go{background:var(--night);color:var(--cream)}
 .lp-foot{padding:28px 0;font-size:14px;color:var(--soft)}
-.lp-foot .wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 24px}
-.lp-autor{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+.lp-foot .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px 24px}
+.lp-foot .wrap>:nth-child(2){text-align:center}
+.lp-autor{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 16px}
+@media (max-width:860px){.lp-foot .wrap{grid-template-columns:1fr;justify-items:center;text-align:center}.lp-autor{justify-content:center}}
 .lp-autor a{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:700;text-decoration:none;min-height:44px}
 .lp-autor a:hover,.lp-autor a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .lp-autor svg{width:18px;height:18px;flex:none}

@@ -13,8 +13,10 @@ import * as P from "./pdf.js";
 import * as D from "./dados.js";
 
 const LINK_WINDOWS = "/#baixar";
-const SO_WINDOWS = (recurso) =>
-    `${recurso} precisa do app para Windows (o navegador não permite). Baixe grátis em ${location.origin}${LINK_WINDOWS}`;
+const SITE = "https://prisma-converter.prismagbm.workers.dev";
+const SO_WINDOWS = (recurso) => U.noApp()
+    ? `${recurso} ainda não está disponível no app Android: por enquanto, só no app para Windows (${SITE}${LINK_WINDOWS}).`
+    : `${recurso} precisa do app para Windows (o navegador não permite). Baixe grátis em ${location.origin}${LINK_WINDOWS}`;
 
 // ── Histórico (memória desta aba) ────────────────────────────────────────────
 const historico = [];
@@ -149,7 +151,7 @@ rota("POST", "/api/img/paleta", async ({ fd }) => U.json({ paleta: await D.extra
 // Histórico
 rota("POST", "/api/historico/set-politica", ({ corpo }) => U.json({ ok: true, politica: corpo?.politica || "15min" }));
 rota("POST", "/api/historico/set-seguranca", () => U.json({ ok: true }));
-rota("POST", "/api/historico/restaurar/[a-f0-9]+", () => U.json({ ok: true, mensagem: "Na versão web os arquivos ficam no seu navegador até você fechar a aba." }));
+rota("POST", "/api/historico/restaurar/[a-f0-9]+", () => U.json({ ok: true, mensagem: U.noApp() ? "No app os arquivos ficam no celular até você fechar o app." : "Na versão web os arquivos ficam no seu navegador até você fechar a aba." }));
 rota("POST", "/api/historico/destruir-tudo", () => {
     historico.forEach((h) => URL.revokeObjectURL(h.url));
     const n = historico.length;
@@ -170,11 +172,11 @@ rota("POST", "/api/converter/arquivo", async ({ fd }) => {
     if (origem === "jpeg") origem = "jpg";
     const destino = txt(fd, "destino").toLowerCase();
     if (!D.conversoesWeb(origem).includes(destino)) {
-        throw new U.ErroUsuario(["docx", "ppt", "pptx"].includes(origem) ? SO_WINDOWS(`Converter arquivos ${origem.toUpperCase()}`) : "Conversão indisponível na versão web.");
+        throw new U.ErroUsuario(["docx", "ppt", "pptx"].includes(origem) ? SO_WINDOWS(`Converter arquivos ${origem.toUpperCase()}`) : (U.noApp() ? "Conversão indisponível no app." : "Conversão indisponível na versão web."));
     }
     const orientacao = txt(fd, "orientacao", "retrato") === "paisagem" ? "paisagem" : "retrato";
     const job_id = U.uid();
-    const job = { percent: 10, status: "Convertendo no seu navegador...", concluido: false, erro: null, url: null };
+    const job = { percent: 10, status: U.noApp() ? "Convertendo no seu celular..." : "Convertendo no seu navegador...", concluido: false, erro: null, url: null };
     jobs.set(job_id, job);
     D.converter(arquivo, destino, { orientacao }).then((dados) => {
         const nome = D.nomeConvertido(arquivo.name, origem, destino);

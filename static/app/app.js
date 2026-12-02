@@ -92,7 +92,7 @@ const TOOLS = {
       form:um(v=>({ajuste:v["Normalizar volume"]?"normalizar":String(v["Ganho"])}))},
     {id:"velocidade",name:"Velocidade",desc:"Deixa o áudio mais rápido ou mais lento.",accept:"audio/*",verb:"Mudar velocidade",api:"/api/velocidade",fields:[rng("Velocidade",0.5,2,0.05,1.25,"×")],form:um(v=>({fator:v["Velocidade"]}))},
     {id:"inverter",name:"Inverter",desc:"Toca o áudio de trás pra frente.",accept:"audio/*",verb:"Inverter áudio",api:"/api/inverter",fields:[],form:um(()=>({}))},
-    {id:"transcrever",name:"Transcrever",desc:WEB?"Transforma fala em texto. Na 1ª vez o modelo de IA (~80 MB) é baixado e fica guardado no navegador.":"Transforma fala em texto com IA (Whisper).",accept:"audio/*",verb:"Transcrever",api:"/api/transcrever",
+    {id:"transcrever",name:"Transcrever",desc:APP?"Transforma fala em texto. Na 1ª vez o modelo de IA (~80 MB) é baixado e fica guardado no app.":WEB?"Transforma fala em texto. Na 1ª vez o modelo de IA (~80 MB) é baixado e fica guardado no navegador.":"Transforma fala em texto com IA (Whisper).",accept:"audio/*",verb:"Transcrever",api:"/api/transcrever",
       fields:[sel("Idioma da fala",["Português (Brasil)","Inglês","Espanhol","Detectar automaticamente"]),seg("Formato",["Texto (TXT)","Legenda (SRT)"]),
         ...(WEB?[]:[{type:"check",label:NUVEM,val:false}])],
       form:um(v=>({idioma:{"Português (Brasil)":"pt","Inglês":"en","Espanhol":"es"}[v["Idioma da fala"]]||"auto",formato:v["Formato"].includes("SRT")?"srt":"txt",
@@ -186,7 +186,7 @@ const S = {
 const persistir = ()=>POLITICAS[S.policy]>0;
 /* Os arquivos guardados ficam sem cifra no navegador (IndexedDB) */
 const avisoPolitica = ()=>persistir()
-  ? `Os arquivos ficam salvos ${WEB?"neste navegador":"no navegador do app"}, sem senha: qualquer pessoa com acesso a este perfil do computador pode abri-los.`
+  ? (APP?"Os arquivos ficam salvos no app, sem senha: qualquer pessoa que use este celular desbloqueado pode abri-los.":`Os arquivos ficam salvos ${WEB?"neste navegador":"no navegador do app"}, sem senha: qualquer pessoa com acesso a este perfil do computador pode abri-los.`)
   : "Os arquivos só ficam na memória e somem quando você fecha o app.";
 function addHist(blob,name,tool){
   const e={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()+Math.random()),name,tool,size:blob.size,t:Date.now(),blob};
@@ -436,7 +436,12 @@ const I18N_EXTRA=[
  ["Sem conexão","No connection","Sin conexión"],
  ["Não foi possível baixar uma parte do Prisma. Confira a internet e tente de novo.","Couldn't download part of Prisma. Check your internet and try again.","No se pudo descargar una parte de Prisma. Revisa la internet e inténtalo de nuevo."],
  ["Arquivo grande demais.","File too large.","Archivo demasiado grande."],
- ["Feito por Gustavo Goulart","Made by Gustavo Goulart","Hecho por Gustavo Goulart"]
+ ["Feito por Gustavo Goulart","Made by Gustavo Goulart","Hecho por Gustavo Goulart"],
+ ["Transforma fala em texto. Na 1ª vez o modelo de IA (~80 MB) é baixado e fica guardado no app.","Turns speech into text. The first time, the AI model (~80 MB) is downloaded and kept in the app.","Convierte voz en texto. La primera vez se descarga el modelo de IA (~80 MB) y queda guardado en la app."],
+ ["Os arquivos ficam salvos no app, sem senha: qualquer pessoa que use este celular desbloqueado pode abri-los.","Files are saved in the app without a password: anyone using this phone while it's unlocked can open them.","Los archivos se guardan en la app sin contraseña: cualquier persona que use este celular desbloqueado puede abrirlos."],
+ ["Baixar por link ainda não está disponível no app Android. Por enquanto, essa ferramenta existe só no","Downloading from a link isn't available in the Android app yet. For now, this tool is only in the","Descargar desde un enlace aún no está disponible en la app de Android. Por ahora, esta herramienta solo está en la"],
+ ["Arquivos gerados por você. Eles ficam só neste celular.","Files you created. They stay on this phone only.","Archivos que generaste. Se quedan solo en este celular."],
+ ["Formatos aceitos no app","Formats supported in the app","Formatos admitidos en la app"]
 ];
 for(const [pt,en,es] of I18N_EXTRA){ I18N.en.set(pt,en); I18N.es.set(pt,es); }
 // Singular antes do padrão geral "N arquivos, X" (senão sairia "1 files")
@@ -686,7 +691,7 @@ function vConverter(){
     </section>
     <section class="panel"><span class="t">Converter para</span>${right}</section>
   </div>`}
-  <details class="formats" ${c.file?"":"open"}><summary>Formatos aceitos${WEB?" nesta versão":" neste computador"}</summary>
+  <details class="formats" ${c.file?"":"open"}><summary>Formatos aceitos${APP?" no app":WEB?" nesta versão":" neste computador"}</summary>
     <table class="stack"><thead><tr><th>De</th><th>Para</th></tr></thead><tbody>
     ${Object.entries(CONVERSOES).filter(([,v])=>v.length).map(([k,v])=>`<tr><td data-l="De"><b>${k.toUpperCase()}</b></td><td data-l="Para">${v.map(x=>x.toUpperCase()).join(", ")}</td></tr>`).join("")}
     </tbody></table>
@@ -718,7 +723,7 @@ function vTools(sec){
     </section>`}
     <section class="panel" ${cur.nofile?'style="grid-column:1/-1;max-width:640px"':""}>
       <div><h2 style="font-size:22px">${cur.name}</h2><p class="note" style="margin-top:6px">${cur.desc}</p></div>
-      ${soWin?`<div class="aviso">Baixar por link não funciona dentro do navegador: os sites bloqueiam. Essa ferramenta está no ${LINK_WINDOWS}.</div>`:cur.fields.map(fieldHTML).join("")}
+      ${soWin?(APP?`<div class="aviso">Baixar por link ainda não está disponível no app Android. Por enquanto, essa ferramenta existe só no ${LINK_WINDOWS}.</div>`:`<div class="aviso">Baixar por link não funciona dentro do navegador: os sites bloqueiam. Essa ferramenta está no ${LINK_WINDOWS}.</div>`):cur.fields.map(fieldHTML).join("")}
       ${soWin?"":`<div id="toolOut"><button class="go" type="button" id="toolGo">${cur.verb}</button>${need?`<p class="note">${need}</p>`:""}</div>`}
     </section>
   </div>`;
@@ -728,7 +733,7 @@ function vHistorico(){
   const h=S.history;
   if(!h.length) return `${head("historico","Histórico","Tudo o que você gerar aparece aqui.")}<div class="panel empty"><h2>Nada por aqui ainda</h2><p class="note">Tudo o que você converter ou processar aparece aqui.</p><a class="go" href="#converter" style="text-decoration:none">Converter um arquivo</a></div>`;
   const t=byKind(), tot=Object.values(t).reduce((a,b)=>a+b,0)||1;
-  return `${head("historico","Histórico",`Arquivos gerados por você. Eles ficam só ${WEB?"neste navegador":"no seu computador"}.`)}
+  return `${head("historico","Histórico",`Arquivos gerados por você. Eles ficam só ${APP?"neste celular":WEB?"neste navegador":"no seu computador"}.`)}
   <section class="hsum" aria-label="Resumo do histórico">
     <div class="hn"><b>${h.length}</b><span>${h.length===1?"arquivo":"arquivos"}</span></div>
     <div class="hn"><b>${size(tot)}</b><span>no total</span></div>

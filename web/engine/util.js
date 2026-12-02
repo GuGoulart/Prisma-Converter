@@ -108,9 +108,12 @@ export async function bytesDe(arquivo) {
     return new Uint8Array(await arquivo.arrayBuffer());
 }
 
+/** Dentro do app Android (Capacitor) as mensagens falam do app, não do navegador. */
+export const noApp = () => !!globalThis.PrismaNativo;
+
 export function validarTamanho(arquivo) {
     if (arquivo && arquivo.size > LIMITE_MB * 1024 * 1024) {
-        throw new ErroUsuario(`Arquivo muito grande para processar no navegador (${formatarTamanho(arquivo.size)}). ` +
+        throw new ErroUsuario(`Arquivo muito grande para processar ${noApp() ? "no celular" : "no navegador"} (${formatarTamanho(arquivo.size)}). ` +
             `Limite: ${LIMITE_MB} MB. Para arquivos maiores, use o app para Windows.`);
     }
 }
@@ -254,5 +257,5 @@ export function canvasDe(bitmap, largura = bitmap.width, altura = bitmap.height,
 
 export function canvasParaBlob(canvas, tipo, qualidade = 0.92) {
     return new Promise((ok, falha) => canvas.toBlob(
-        (b) => b ? ok(b) : falha(new ErroUsuario(`Seu navegador não consegue gerar ${tipo}.`)), tipo, qualidade));
+        (b) => b ? ok(b) : falha(new ErroUsuario(`${noApp() ? "Este celular" : "Seu navegador"} não consegue gerar ${tipo}.`)), tipo, qualidade));
 }
