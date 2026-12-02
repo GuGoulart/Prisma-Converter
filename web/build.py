@@ -88,6 +88,11 @@ CABECALHOS = {
     # Só o próprio site roda código. Da CDN vêm apenas arquivos conferidos por SHA-256
     # (viram blob:); a Hugging Face entrega os modelos da transcrição.
     "Content-Security-Policy": CSP,
+    # Só HTTPS (o domínio .dev já é HSTS-preload; o cabeçalho deixa isso explícito)
+    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+    # Isola a janela e os arquivos do site de outras origens (Spectre / XS-Leaks)
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
 }
 
 

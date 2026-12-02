@@ -434,8 +434,10 @@ body.landing main{max-width:none;padding:0}
 .lp-end .go{background:var(--night);color:var(--cream)}
 .lp-foot{padding:28px 0;font-size:14px;color:var(--soft)}
 .lp-foot .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px 24px}
+.lp-docs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px}
+.lp-docs a{color:inherit;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
 .lp-autor{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 16px}
-@media (max-width:860px){.lp-foot .wrap{flex-direction:column;text-align:center}.lp-autor{justify-content:center}}
+@media (max-width:860px){.lp-foot .wrap{flex-direction:column;text-align:center}.lp-autor,.lp-docs{justify-content:center}}
 .lp-autor a{display:inline-flex;align-items:center;gap:6px;color:var(--ink);font-weight:700;text-decoration:none;min-height:44px}
 .lp-autor a:hover,.lp-autor a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .lp-autor svg{width:18px;height:18px;flex:none}
@@ -568,3 +570,5 @@ main{max-width:1720px}
 @media (pointer:coarse),(max-width:600px){.ap-baixar{grid-template-columns:1fr}.ap-qr{display:none}}
 /* No celular, o app Android aparece primeiro */
 @media (pointer:coarse) and (max-width:960px){.ap-and{order:-1}}
+
+.side-foot .local a{color:inherit;text-decoration:underline;text-underline-offset:2px}

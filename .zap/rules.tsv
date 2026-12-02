@@ -1,0 +1,6 @@
+10038	FAIL	(Content-Security-Policy ausente)
+10021	FAIL	(X-Content-Type-Options ausente)
+10020	FAIL	(Proteção contra clickjacking ausente)
+10035	FAIL	(Strict-Transport-Security ausente)
+10055	WARN	(CSP: style-src unsafe-inline é aceito; a interface usa estilos em linha e script-src não permite código em linha. Ver docs/SEGURANCA.md)
+90004	WARN	(COEP ausente: exigiria CORP de todas as CDNs; COOP e CORP já estão ligados)

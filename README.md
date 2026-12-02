@@ -224,6 +224,18 @@ Um conversor abre arquivos que vieram de qualquer lugar — então cada arquivo 
 - Releases com `SHA256SUMS` e **atestado de proveniência** (`gh attestation verify`).
 - APK assinado com chave própria, guardada só nos Secrets do GitHub.
 
+### Conformidade: OWASP, LGPD e ISO 27001
+
+| Referência | O que existe no projeto |
+|---|---|
+| **OWASP Top 10:2025** | As 10 categorias mapeadas para o código e os testes que as cobrem |
+| **OWASP MASVS** | Configuração do app Android conferida por teste: sem backup, só HTTPS, permissão mínima, depuração desligada ([`test_sec_android.py`](tests/test_sec_android.py)) |
+| **OWASP ZAP** | Varredura semanal do site publicado; reprova se faltar um cabeçalho de segurança essencial ([`zap.yml`](.github/workflows/zap.yml)) |
+| **LGPD** | [Política de Privacidade](docs/PRIVACIDADE.md) com todos os serviços de terceiros listados e os princípios do art. 6º atendidos |
+| **ISO/IEC 27001:2022** | Práticas inspiradas em 18 controles do Anexo A. *O projeto não é certificado* |
+
+Detalhes e evidências de cada item: **[docs/SEGURANCA.md](docs/SEGURANCA.md)**. Achou uma falha? Veja como reportar com segurança no **[SECURITY.md](SECURITY.md)**.
+
 ### Rodar os testes
 
 ```bash
@@ -238,6 +250,8 @@ python -m pytest -q tests                      # site, num navegador de verdade
 ---
 
 ## Privacidade
+
+**Leia a [Política de Privacidade completa](docs/PRIVACIDADE.md)** (LGPD).
 
 **Seus arquivos não saem do seu aparelho.** O que acessa a internet, e por quê:
 

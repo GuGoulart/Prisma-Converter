@@ -226,6 +226,18 @@ A converter opens files that came from anywhere, so every file is treated as pot
 - Releases ship with `SHA256SUMS` and a **provenance attestation** (`gh attestation verify`).
 - The APK is signed with a dedicated key kept only in GitHub Secrets.
 
+### Compliance: OWASP, LGPD and ISO 27001
+
+| Reference | What the project has |
+|---|---|
+| **OWASP Top 10:2025** | All 10 categories mapped to the code and the tests that cover them |
+| **OWASP MASVS** | Android app configuration checked by tests: no backup, HTTPS only, minimal permissions, debugging off ([`test_sec_android.py`](tests/test_sec_android.py)) |
+| **OWASP ZAP** | Weekly scan of the live website; fails if an essential security header is missing ([`zap.yml`](.github/workflows/zap.yml)) |
+| **LGPD / GDPR** | [Privacy Policy](docs/PRIVACY.md) listing every third-party service, following the LGPD art. 6 principles |
+| **ISO/IEC 27001:2022** | Practices inspired by 18 Annex A controls. *The project is not certified* |
+
+Details and evidence for each item (in Portuguese): **[docs/SEGURANCA.md](docs/SEGURANCA.md)**. Found a vulnerability? See how to report it privately in **[SECURITY.md](SECURITY.md)**.
+
 ### Running the tests
 
 ```bash
@@ -240,6 +252,8 @@ python -m pytest -q tests                      # the site, in a real browser
 ---
 
 ## Privacy
+
+**Read the [full Privacy Policy](docs/PRIVACY.md).**
 
 **Your files never leave your device.** What goes online, and why:
 

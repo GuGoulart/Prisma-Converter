@@ -1,0 +1,33 @@
+# OWASP ZAP Baseline contra o site publicado: varredura passiva (navega e analisa as respostas, sem atacar).
+# Reprova se faltar um cabeçalho essencial (regras FAIL em .zap/rules.tsv); avisos vão para o relatório.
+name: OWASP ZAP
+
+on:
+  schedule:
+    - cron: "0 9 * * 1"   # toda segunda-feira, 6h em Brasília
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: Varredura ZAP Baseline
+        run: |
+          mkdir -p zap && cp .zap/rules.tsv zap/ && chmod -R 777 zap
+          # -I: avisos não reprovam; só as regras marcadas como FAIL
+          docker run --rm -v "$PWD/zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t https://prisma-converter.prismagbm.workers.dev \
+            -c rules.tsv -I -r relatorio.html -J relatorio.json -w relatorio.md
+      - name: Resumo
+        if: always()
+        run: cat zap/relatorio.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: relatorio-zap
+          path: zap/relatorio.*
+          retention-days: 30
