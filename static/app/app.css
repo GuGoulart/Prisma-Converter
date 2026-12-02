@@ -89,7 +89,6 @@
 .lseg button[aria-pressed=true]{background:var(--sel);color:var(--sel-ink);border-color:var(--sel)}
 .lcode{font-style:normal;font-size:11px;font-weight:700;padding:2px 5px;border-radius:3px;background:color-mix(in srgb,currentColor 16%,transparent)}
 .tpick.wide b{margin-left:auto}
-.lp-foot .lseg{width:min(330px,100%);color:var(--ink)}
 
 /* Busca rápida */
 .tacts{display:flex;gap:8px;margin-left:auto}
