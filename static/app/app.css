@@ -337,7 +337,7 @@ main{padding:clamp(18px,2.6vw,36px) clamp(16px,3vw,44px) 48px;max-width:1240px;w
 .prog{display:grid;gap:8px}
 .bar{height:12px;border-radius:2px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden;display:flex}
 .bar i{display:block;height:100%;width:0;transition:width .12s linear}
-.bar i:nth-child(1){background:var(--pink)}.bar i:nth-child(2){background:var(--blue)}.bar i:nth-child(3){background:var(--b3)}
+.bar i{background:var(--hot)}
 .prog span{font-size:15px;color:var(--soft)}
 .done{display:flex;flex-direction:column;gap:14px;padding:18px;border-radius:var(--r-md);background:var(--hot);color:var(--hot-ink);animation:pop .4s cubic-bezier(.2,1.4,.4,1)}
 @keyframes pop{from{transform:scale(.95);opacity:0}}

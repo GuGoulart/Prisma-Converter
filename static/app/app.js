@@ -359,7 +359,9 @@ function syncLangUI(){
 }
 function setLang(l){
   if(l===LANG) return; LANG=l; store.set("prisma_lang",l); CK=[];
-  render(); translateAll(document.body); renderThemeList(); syncLangUI();
+  // Com uma tarefa rodando ou um resultado na tela, só traduz o que está na tela: redesenhar apagaria o progresso e o resultado
+  if(!document.querySelector("#view .prog, #view .done, #view .fail")) render();
+  translateAll(document.body); renderThemeList(); syncLangUI();
 }
 const langSeg=()=>`<div class="lseg" role="group" aria-label="Idioma" data-noi18n>${LANGS.map(([k,n])=>`<button type="button" data-lang="${k}" lang="${k}" aria-pressed="${k===LANG}">${n}</button>`).join("")}</div>`;
 /* Textos da integração (versão web, app Android, apps, avisos, erros reais).
