@@ -37,6 +37,7 @@ Everything is processed locally: no uploads, no sign-up, no ads.
 - [Privacy](#privacy)
 - [How it works](#how-it-works)
 - [Running from source](#running-from-source)
+- [Author](#author)
 - [License](#license)
 
 ---
@@ -337,8 +338,16 @@ cd android && ./gradlew assembleDebug
 
 ---
 
+## Author
+
+Made by **Gustavo Goulart** — [GitHub](https://github.com/GuGoulart) · [LinkedIn](https://www.linkedin.com/in/gugoulart)
+
+---
+
 ## License
 
-Distributed under the **GNU General Public License v3.0**. See [LICENSE](LICENSE).
+Copyright © 2026 Gustavo Goulart Bretas.
+
+Free software under the **GNU General Public License v3.0**: you may use, study, modify and redistribute it, as long as modified versions stay open, under the same license and with credit to the author. See [LICENSE](LICENSE).
 
 The bundled fonts (Unbounded, Atkinson Hyperlegible and Space Grotesk) are under the SIL Open Font License; their licenses are in [`static/fonts`](static/fonts).

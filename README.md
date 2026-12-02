@@ -37,6 +37,7 @@ Tudo é processado localmente: sem upload, sem cadastro, sem anúncios.
 - [Privacidade](#privacidade)
 - [Como funciona por dentro](#como-funciona-por-dentro)
 - [Rodar a partir do código](#rodar-a-partir-do-código)
+- [Autor](#autor)
 - [Licença](#licença)
 
 ---
@@ -335,8 +336,16 @@ cd android && ./gradlew assembleDebug
 
 ---
 
+## Autor
+
+Feito por **Gustavo Goulart** — [GitHub](https://github.com/GuGoulart) · [LinkedIn](https://www.linkedin.com/in/gugoulart)
+
+---
+
 ## Licença
 
-Distribuído sob a **GNU General Public License v3.0**. Veja [LICENSE](LICENSE).
+Copyright © 2026 Gustavo Goulart Bretas.
+
+Software livre sob a **GNU General Public License v3.0**: você pode usar, estudar, modificar e redistribuir, desde que versões modificadas continuem abertas, sob a mesma licença e com o crédito do autor. Veja [LICENSE](LICENSE).
 
 As fontes incluídas (Unbounded, Atkinson Hyperlegible e Space Grotesk) estão sob a SIL Open Font License; as licenças estão em [`static/fonts`](static/fonts).
