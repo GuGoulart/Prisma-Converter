@@ -7,29 +7,46 @@
 <meta name="description" content="Converta, edite e proteja PDFs, planilhas, imagens, áudio e vídeo sem enviar nada para a internet.">
 <meta name="csrf-token" content="{{ csrf_token }}">
 <meta name="theme-color" content="#0032A8">
-<link rel="icon" href="/static/favicon.svg?v=2" type="image/svg+xml">
+<!-- O app.js redesenha este ícone nas cores do tema escolhido -->
+<link rel="icon" id="fav" href="/static/favicon.svg?v=2" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v=2">
 <link rel="manifest" href="/manifest.json">
-<link rel="stylesheet" href="/static/fonts/fonts.css">
+<!-- Fontes servidas pelo próprio Prisma (nada é buscado no Google) -->
+<link rel="stylesheet" href="/static/fonts/fonts.css?v={{ versao }}">
 <link rel="stylesheet" href="/static/app/app.css?v={{ versao }}">
 <script id="prisma-config" type="application/json">{{ config | tojson }}</script>
 </head>
 <body>
 <div class="app">
   <aside class="side">
+    <div class="side-top">
     <a class="brand" href="#inicio" aria-label="Prisma, início">
-      <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4 36 34H4z" fill="#FC3B7F"/><path d="M20 4 36 34H20z" fill="#FEF1CF" opacity=".9"/><path d="M20 4 28 34H20z" fill="#0032A8" opacity=".55"/></svg>
+      <span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40"><path d="M20 4 36 34H4z" fill="var(--pink)"/><path d="M20 4 36 34H20z" fill="var(--cream)"/><path d="M20 4 28 34H20z" class="f3"/></svg></span>
       Prisma
     </a>
+    <span class="tacts"><button class="sbtn only-m" type="button" data-search aria-label="Buscar ferramenta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg></button>
+    <button class="tpick only-m" type="button" data-tpick aria-haspopup="dialog" aria-expanded="false" aria-label="Trocar tema" title="Trocar tema"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="9" width="13" height="20" rx="2" transform="rotate(-14 12.5 19)" fill="var(--pink)" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="8" width="13" height="20" rx="2" fill="var(--cream)" stroke="currentColor" stroke-width="1.8"/><rect x="21" y="9" width="13" height="20" rx="2" transform="rotate(14 27.5 19)" fill="var(--blue)" stroke="currentColor" stroke-width="1.8"/></svg></button></span>
+    </div>
+    <button class="skey" type="button" data-search aria-label="Buscar ferramenta"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><span>Buscar</span><kbd id="kbd">Ctrl K</kbd></button>
     <nav class="nav" id="nav" aria-label="Seções"></nav>
     <div class="navtrack" id="navtrack" aria-hidden="true"><i></i></div>
     <div class="side-foot">
+      <button class="tpick wide" type="button" data-tpick aria-haspopup="dialog" aria-expanded="false" aria-label="Trocar tema"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="6" y="9" width="13" height="20" rx="2" transform="rotate(-14 12.5 19)" fill="var(--pink)" stroke="currentColor" stroke-width="1.8"/><rect x="13.5" y="8" width="13" height="20" rx="2" fill="var(--cream)" stroke="currentColor" stroke-width="1.8"/><rect x="21" y="9" width="13" height="20" rx="2" transform="rotate(14 27.5 19)" fill="var(--blue)" stroke="currentColor" stroke-width="1.8"/></svg><span>Tema</span><b id="tname"></b><i class="lcode" id="lcode" data-noi18n>PT</i></button>
       <a class="meter" id="meter" href="#historico"></a>
       <p class="local">{% if config.app %}Tudo roda no seu celular. Nenhum arquivo sai do aparelho.{% elif config.modo == 'web' %}Tudo roda no seu navegador. Nenhum arquivo sai do aparelho.{% else %}Tudo roda no seu computador. Nenhum arquivo sai da máquina.{% endif %}</p>
     </div>
   </aside>
   <main id="view" tabindex="-1"></main>
 </div>
+<div class="cmdk" id="cmdk" role="dialog" aria-modal="true" aria-label="Buscar ferramenta">
+  <div class="ck-box">
+    <div class="ck-in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="ckq" type="search" placeholder="Comprimir, mp3, senha, pdf para docx" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="true" aria-controls="ckl" aria-autocomplete="list"><button class="ck-x" type="button" data-ck-close>Fechar</button></div>
+    <ul id="ckl" data-noi18n class="ck-list" role="listbox" aria-label="Resultados"></ul>
+    <p class="ck-foot">Setas pra navegar, Enter pra abrir, Esc pra fechar</p>
+  </div>
+</div>
+<div class="gdrop" id="gdrop" aria-hidden="true"><div class="gd-box"><svg class="ill" viewBox="0 0 80 64"><g class="s1"><rect x="36" y="8" width="28" height="38" rx="2" transform="rotate(12 50 27)"/></g><g class="s2"><rect x="16" y="10" width="28" height="38" rx="2" transform="rotate(-11 30 29)"/></g><g class="s3"><path d="M26 5h19l9 9v42H26z" fill="var(--surf)" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path d="M45 5v9h9" fill="none" stroke="currentColor" stroke-width="2.5"/><path d="M40 46V25m0 0-7 7m7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.8"/></g></svg><b id="gdt">Solte pra converter</b><span id="gds"></span></div></div>
+<div class="tpop" id="tpop" role="dialog" aria-label="Tema e idioma"><div class="tpop-h"><b>Idioma</b></div><div id="lslot"></div><div class="tpop-h" style="margin-top:14px"><b>Tema</b><span id="tcount"></span></div><div class="tlist" id="tlist"></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="/static/app/app.js?v={{ versao }}"></script>
 </body>

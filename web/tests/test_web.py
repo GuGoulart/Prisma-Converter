@@ -95,7 +95,7 @@ def navegador():
 
 @pytest.fixture
 def pagina(navegador, servidor):
-    ctx = navegador.new_context(accept_downloads=True)
+    ctx = navegador.new_context(accept_downloads=True, locale="pt-BR")   # sem escolha, o app segue o idioma do navegador
     pg = ctx.new_page()
     erros = []
     pg.on("pageerror", lambda e: erros.append(str(e)))
@@ -376,7 +376,7 @@ def test_ferramenta_pdf_e_historico(pagina, arquivos):
     pagina.click('[data-tool="comprimir"]')
     pagina.set_input_files("#toolDrop input", os.path.join(arquivos, "img.png"))
     pagina.click("#toolGo")
-    assert "PDF válido" in pagina.wait_for_selector(".err").inner_text()
+    assert "PDF válido" in pagina.wait_for_selector(".fail").inner_text()   # cartão de erro com a mensagem real
     # Histórico tem o arquivo gerado e baixa de novo
     pagina.click('a[href="#historico"]')
     pagina.wait_for_selector('main h1:has-text("Histórico")')
@@ -483,7 +483,7 @@ def test_progresso_com_porcentagem(pagina, arquivos):
     """Downloads do motor e o processamento mostram a porcentagem na barra."""
     abrir(pagina, "/#audio")
     pagina.evaluate("""() => { window.__textos = [];
-        new MutationObserver(() => document.querySelectorAll('.prog span').forEach(s => window.__textos.push(s.textContent)))
+        new MutationObserver(() => document.querySelectorAll('.prog').forEach(p => window.__textos.push((p.querySelector('.prow span')?.textContent || '') + ' ' + (p.querySelector('.pct')?.textContent || ''))))
           .observe(document.body, { subtree: true, childList: true, characterData: true }); }""")
     pagina.set_input_files("#toolDrop input", os.path.join(arquivos, "tom.wav"))
     pagina.click("#toolGo")
@@ -494,3 +494,63 @@ def test_progresso_com_porcentagem(pagina, arquivos):
     assert any("motor de áudio e vídeo" in t for t in com_pct), sorted(set(com_pct))[:10]
     assert not pagina.erros, pagina.erros
 
+
+
+# ── Design v3: cartões de erro, cancelar, reordenar, busca, tema e idioma ─────
+def test_senha_errada_vira_cartao(pagina, arquivos):
+    import fitz
+    p = os.path.join(arquivos, "com_senha.pdf")
+    d = fitz.open(); d.new_page().insert_text((72, 72), "x")
+    d.save(p, encryption=fitz.PDF_ENCRYPT_AES_256, owner_pw="certa", user_pw="certa")
+    abrir(pagina, "/#pdf")
+    pagina.click('[data-tool="desproteger"]')
+    pagina.set_input_files("#toolDrop input", p)
+    pagina.fill('input[data-f="Senha atual"]', "errada")
+    pagina.click("#toolGo")
+    pagina.wait_for_selector(".fail", timeout=60000)
+    assert "Senha incorreta" in pagina.inner_text(".fail")
+    pagina.click("[data-fixfield]")
+    assert pagina.evaluate("document.activeElement.type") == "password"
+    assert not pagina.erros, pagina.erros
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="FFmpeg local necessário para gerar os arquivos")
+def test_cancelar(pagina, arquivos):
+    abrir(pagina, "/#audio")
+    pagina.set_input_files("#toolDrop input", os.path.join(arquivos, "tom.wav"))
+    pagina.click("#toolGo")
+    pagina.click(".pcancel", timeout=10000)
+    assert pagina.inner_text(".cancelled").startswith("Cancelado")
+    pagina.wait_for_timeout(3000)            # mesmo que o motor termine depois, nada é gerado
+    assert not pagina.query_selector(".done")
+    assert not pagina.erros, pagina.erros
+
+
+def test_reordenar_arquivos(pagina, arquivos):
+    abrir(pagina, "/#pdf")
+    a, b = os.path.join(arquivos, "a.pdf"), os.path.join(arquivos, "b.pdf")
+    import shutil as sh
+    sh.copy(os.path.join(arquivos, "doc.pdf"), a); sh.copy(os.path.join(arquivos, "doc.pdf"), b)
+    pagina.set_input_files("#toolDrop input", [a, b])
+    nomes = lambda: [x.inner_text() for x in pagina.query_selector_all("#srtl li b")]
+    assert nomes() == ["a.pdf", "b.pdf"]
+    pagina.click('[data-down="0"]')
+    assert nomes() == ["b.pdf", "a.pdf"]
+    pagina.focus('[data-hdl="1"]'); pagina.keyboard.press("ArrowUp")
+    assert nomes() == ["a.pdf", "b.pdf"]
+
+
+def test_busca_tema_e_idioma(pagina, arquivos):
+    abrir(pagina, "/#converter")
+    pagina.keyboard.press("Control+k")
+    pagina.fill("#ckq", "pdf docx")
+    pagina.keyboard.press("Enter")
+    assert ".PDF" in pagina.inner_text("#convDrop")      # já espera um PDF para virar DOCX
+    pagina.click(".side-foot [data-tpick]")
+    pagina.click('[data-theme-set="contraste"]')
+    pagina.click('[data-lang="es"]')
+    pagina.reload(); pagina.wait_for_function("window.PrismaWeb !== undefined", timeout=30000)
+    assert pagina.evaluate("document.documentElement.dataset.skin") == "contraste"
+    assert pagina.evaluate("document.documentElement.lang") == "es"
+    assert "Convertir archivo" in pagina.inner_text("h1")
+    assert not pagina.erros, pagina.erros
