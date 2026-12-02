@@ -1,202 +1,342 @@
 <div align="center">
 
-# 💎 PRISMA CONVERTER
+<img src="static/icon-192.png" alt="" width="96" height="96">
 
-### **Aplicativo Desktop Local • Suíte Completa de Conversão, Áudio, Vídeo, PDF e Ferramentas de Arquivos**
+# Prisma Converter
 
-[![Português](https://img.shields.io/badge/Idioma-Portugu%C3%Aas-blue?style=for-the-badge)](README.md)
-[![English](https://img.shields.io/badge/Language-English-red?style=for-the-badge)](README.en.md)
-[![Español](https://img.shields.io/badge/Idioma-Espa%C3%B1ol-yellow?style=for-the-badge)](README.es.md)
+**Converta, edite e proteja arquivos sem tirar nada do seu aparelho.**
 
-<br/>
+PDF, planilhas, imagens, áudio e vídeo num app só — para Windows, Android e direto no navegador.<br>
+Tudo é processado localmente: sem upload, sem cadastro, sem anúncios.
 
-[![Python Version](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![Framework](https://img.shields.io/badge/Framework-Flask-000000.svg?style=flat-square&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
-[![Plataforma](https://img.shields.io/badge/Plataforma-Windows%20Desktop-0078D6.svg?style=flat-square&logo=windows&logoColor=white)](#-início-rápido-no-windows)
-[![100% Local & Privado](https://img.shields.io/badge/Privacidade-100%25%20Local-success.svg?style=flat-square&logo=shield&logoColor=white)](#-privacidade--segurança)
-[![Licença: GPL v3](https://img.shields.io/badge/Licen%C3%A7a-GNU%20GPL%20v3-blue.svg?style=flat-square&logo=gnu)](LICENSE)
+[![Abrir no navegador](https://img.shields.io/badge/Abrir_no_navegador-prisma--converter-0033A0?style=for-the-badge&logo=cloudflare&logoColor=white)](https://prisma-converter.prismagbm.workers.dev)
+[![Baixar para Windows](https://img.shields.io/badge/Windows-Baixar-0078D6?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/GuGoulart/Prisma-Converter/releases/latest)
+[![Baixar para Android](https://img.shields.io/badge/Android-Baixar_APK-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Android.apk)
 
-[✨ Funcionalidades](#-funcionalidades) • [⚡ Início Rápido](#-início-rápido-no-windows) • [🏗️ Arquitetura](#%EF%B8%8F-arquitetura-do-projeto) • [🔒 Privacidade & Segurança](#-privacidade--segurança)
+[![Testes](https://github.com/GuGoulart/Prisma-Converter/actions/workflows/testes.yml/badge.svg)](https://github.com/GuGoulart/Prisma-Converter/actions/workflows/testes.yml)
+[![Release](https://img.shields.io/github/v/release/GuGoulart/Prisma-Converter?label=vers%C3%A3o)](https://github.com/GuGoulart/Prisma-Converter/releases/latest)
+[![Licença GPL v3](https://img.shields.io/badge/licen%C3%A7a-GPL--3.0-blue)](LICENSE)
+
+**Português** · [English](README.en.md) · [Español](README.es.md)
+
+<br>
+
+<img src="docs/img/inicio.png" alt="Página inicial do Prisma" width="860">
 
 </div>
 
 ---
 
-## 📖 Sobre o Projeto
+## Sumário
 
-O **Prisma Converter** é um aplicativo desktop local e suíte universal para **conversão de arquivos**, **manipulação avançada de PDFs**, **edição e processamento de áudio e vídeo**, **download de mídia por link** e **criptografia de dados**.
-
-Ao contrário de serviços online comuns, o Prisma opera de forma **100% local no seu computador**:
-* 🛡️ **Privacidade:** Seus arquivos não saem da sua máquina. A única exceção é opcional e só acontece se você autorizar (transcrição pelo Google quando a IA local falha) — veja [Privacidade & Segurança](#-privacidade--segurança).
-* ⚡ **Sem Limite de Upload:** Processamento local sem limites de tamanho de arquivo (`MAX_MB = 0`).
-* 🪟 **Janela Nativa de Aplicativo:** Executa em modo janela independente (*App Mode*), sem abas ou barra de URL do navegador.
+- [Por que o Prisma](#por-que-o-prisma)
+- [Telas](#telas)
+- [Ferramentas](#ferramentas)
+- [Onde usar](#onde-usar)
+- [Segurança](#segurança)
+- [Privacidade](#privacidade)
+- [Como funciona por dentro](#como-funciona-por-dentro)
+- [Rodar a partir do código](#rodar-a-partir-do-código)
+- [Licença](#licença)
 
 ---
 
-## ✨ Funcionalidades
+## Por que o Prisma
 
-### 🔄 Conversor Universal de Documentos
-* **Documentos & Planilhas:** `PDF ↔ DOCX, XLSX, CSV, PPTX, PNG, JPG`
-* **Apresentações:** `PPT, PPTX → PDF, DOCX, PNG, JPG`
-* **Estruturas de Dados:** `JSON ↔ CSV, XLSX, PDF`
-* **Imagens:** `HEIC, WEBP, PNG, JPG → PDF, PNG, JPG`
+Sites de conversão pedem que você envie seus arquivos para o servidor deles — contratos, documentos pessoais, fotos com localização. O Prisma faz o mesmo trabalho **dentro do seu aparelho**.
 
-### 🎵 Ferramentas de Áudio
-* **Conversão de Áudio:** `MP3, WAV, FLAC, AAC, OGG, M4A` com ajuste de bitrate e canais.
-* **Corte & Aparo:** Definição de início e fim com precisão para extrair trechos.
-* **Ajustes:** Normalização de volume e controle de qualidade.
-* **Auto-configuração de FFmpeg:** Pronto para uso sem complicações de PATH (`static-ffmpeg`).
-
-### 🎬 Ferramentas de Vídeo & Download
-* **Conversão de Vídeo:** `MP4, MKV, AVI, MOV, WEBM` com controle de resolução e codecs.
-* **Compressão de Vídeo:** Redução do tamanho mantendo alta fidelidade visual.
-* **Corte & Extração:** Corte de trechos e extração da trilha sonora para MP3/WAV.
-* **Download por Link:** Download de vídeos e áudios a partir de URLs da internet via `yt-dlp`.
-
-### 🛠️ Ferramentas Avançadas de PDF & Utilitários
-| Categoria | Funcionalidades |
+| | |
 |---|---|
-| 📄 **PDFs** | Mesclar múltiplos PDFs, Dividir por páginas, Proteger/Desproteger com senha, Comprimir e Aplicar Marca d'Água |
-| 🖼️ **Imagens** | Extração de mídia em lote de PDFs, Gerador/Leitor de QR Code e Extrator de Paleta de Cores |
-| 🔒 **Segurança** | Criptografia autenticada AES-256-GCM, Hashes de verificação (MD5, SHA1, SHA256) e criação de ZIP protegido por senha |
-| 📁 **Utilitários** | Renomeação inteligente em lote e Mesclagem de planilhas Excel/CSV |
-
-### 🎨 Design Moderno & Personalização
-* **Temas Customizáveis:** Modo Escuro e Modo Claro com **10 cores simétricas** em pares.
-* **Sidebar Unificada:** Acesso direto a todas as 6 seções (Início, Conversor, Ferramentas Avançadas, Áudio, Vídeo e Histórico).
+| 🔒 **Local de verdade** | No Windows, um servidor que só responde ao próprio computador. No navegador e no Android, tudo roda em JavaScript e WebAssembly no aparelho. Nenhum servidor recebe seus arquivos. |
+| 🧰 **33 ferramentas** | Conversor universal, PDF, arquivos, imagem e QR Code, áudio (com transcrição por IA) e vídeo. |
+| 🛡️ **Feito para arquivos de terceiros** | Bomba de pixels, zip bomb, executável disfarçado, macros, links remotos no Office e fórmulas maliciosas são barrados — com teste automatizado para cada um. |
+| 🎨 **Interface cuidada** | 12 temas claros e escuros, português, inglês e espanhol, busca com <kbd>Ctrl</kbd>+<kbd>K</kbd>, progresso em porcentagem e botão de cancelar. |
+| 🧹 **Sem rastro** | Temporários apagados automaticamente; fotos e vídeos gerados saem sem GPS e sem dados do celular. |
 
 ---
 
-## 📥 Instalar no Windows (sem precisar de Python)
+## Telas
 
-Baixe um dos instaladores na [página de Releases](https://github.com/GuGoulart/Prisma-Converter/releases/latest):
+<table>
+<tr>
+<td width="50%"><img src="docs/img/converter.png" alt="Conversor no tema escuro"></td>
+<td width="50%"><img src="docs/img/video.png" alt="Ferramentas de vídeo no tema Floresta"></td>
+</tr>
+<tr>
+<td align="center"><sub>Conversor universal — tema Prisma escuro</sub></td>
+<td align="center"><sub>Ferramentas de vídeo — tema Floresta</sub></td>
+</tr>
+</table>
 
-| Instalador | Tamanho | Quando escolher |
+<table>
+<tr>
+<td width="50%"><img src="docs/img/pdf.png" alt="Ferramentas de PDF no tema Roxo"></td>
+<td width="25%"><img src="docs/img/celular.png" alt="Prisma no celular"></td>
+<td width="25%"><img src="docs/img/celular_escuro.png" alt="Prisma no celular, tema escuro"></td>
+</tr>
+<tr>
+<td align="center"><sub>PDF — tema Roxo</sub></td>
+<td align="center" colspan="2"><sub>No celular — temas Prisma e Laranja</sub></td>
+</tr>
+</table>
+
+---
+
+## Ferramentas
+
+<details open>
+<summary><b>🔄 Conversor universal</b></summary>
+
+| De | Para |
+|---|---|
+| **PDF** | DOCX, PPTX, XLSX, CSV, TXT, PNG, JPG, WEBP |
+| **DOCX · XLSX · PPTX · PPT** | PDF, PNG, JPG <sub>(Windows, via Office ou LibreOffice)</sub> |
+| **CSV · XLSX · JSON** | entre si, e para PDF, DOCX, PPTX e imagem |
+| **HEIC · JPG · PNG · WEBP** | PDF, PNG, JPG, WEBP, DOCX, PPTX |
+
+</details>
+
+<details>
+<summary><b>📄 PDF</b> — 8 ferramentas</summary>
+
+Mesclar · Dividir · Proteger com senha · Remover senha · Comprimir (com comparação antes/depois) · Marca d'água · Extrair imagens · Remover e girar páginas
+
+</details>
+
+<details>
+<summary><b>🗂️ Arquivos</b> — 7 ferramentas</summary>
+
+Compactar em .zip / .tar.gz · ZIP com senha · Criptografar · Descriptografar (AES-256-GCM) · Calcular hash (MD5, SHA-1, SHA-256) · Renomear em lote · Mesclar planilhas
+
+</details>
+
+<details>
+<summary><b>🖼️ Imagem e QR Code</b> — 3 ferramentas</summary>
+
+Gerar QR Code · Ler QR Code · Paleta de cores de uma imagem
+
+</details>
+
+<details>
+<summary><b>🎵 Áudio</b> — 7 ferramentas</summary>
+
+Converter (MP3, WAV, OGG, FLAC, M4A, OPUS, AAC) · Cortar · Juntar · Volume e normalização · Velocidade · Inverter · **Transcrever com IA** (Whisper, rodando no aparelho)
+
+</details>
+
+<details>
+<summary><b>🎬 Vídeo</b> — 7 ferramentas</summary>
+
+Converter (MP4, MKV, AVI, MOV, WEBM) · Comprimir (inclusive no tamanho do WhatsApp) · Extrair áudio · Vídeo para GIF · Remover áudio · Capturar quadro · Baixar por link <sub>(Windows)</sub>
+
+</details>
+
+Tudo que você gera pode ficar num **histórico** por 1 hora, 24 horas, ou ser apagado ao fechar — você escolhe.
+
+---
+
+## Onde usar
+
+| | 🌐 Navegador | 🪟 Windows | 📱 Android |
+|---|:---:|:---:|:---:|
+| Instalação | nenhuma | instalador `.exe` | `.apk` |
+| Funciona offline | depois do 1º uso | ✅ | ✅ |
+| Converter Word/Excel/PowerPoint | — | ✅ | — |
+| Baixar vídeo por link | — | ✅ | — |
+| Tamanho máximo por arquivo | 500 MB | 2 GB | 500 MB |
+| Todas as outras ferramentas | ✅ | ✅ | ✅ |
+
+### 🌐 No navegador
+
+Abra **[prisma-converter.prismagbm.workers.dev](https://prisma-converter.prismagbm.workers.dev)**. É um site estático: o processamento acontece no seu navegador, e os motores pesados (FFmpeg, MuPDF, Whisper) são baixados uma vez e conferidos por SHA-256.
+
+### 🪟 Windows
+
+Baixe na [página de Releases](https://github.com/GuGoulart/Prisma-Converter/releases/latest):
+
+| Instalador | Quando escolher |
+|---|---|
+| [**Prisma-Setup-Leve.exe**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Leve.exe) | Tem internet boa. O instalador oferece baixar o LibreOffice (~350 MB) do site oficial. |
+| [**Prisma-Setup-Completo.exe**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Completo.exe) | Instalação offline, com o LibreOffice incluído. |
+
+O LibreOffice só é usado para Word/Excel/PowerPoint → PDF/imagem (quem tem Microsoft Office pode pular). O FFmpeg já vem nos dois. O Prisma abre numa janela própria, sem barra de navegador, e se encerra sozinho quando você fecha a janela.
+
+<details>
+<summary><b>Como conferir se o instalador é o original</b></summary>
+
+O instalador ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Esse aviso não diz se o arquivo foi adulterado — o SHA-256 diz:
+
+1. Baixe só pela página oficial de Releases.
+2. No PowerShell, na pasta do download:
+   ```powershell
+   Get-FileHash .\Prisma-Setup-Leve.exe -Algorithm SHA256
+   ```
+3. Compare com o `SHA256SUMS.txt` da mesma release. Se for diferente, **não execute**.
+4. Opcional, com o GitHub CLI — prova que o arquivo foi gerado por este repositório:
+   ```powershell
+   gh attestation verify .\Prisma-Setup-Leve.exe -R GuGoulart/Prisma-Converter
+   ```
+
+Depois disso: **Mais informações → Executar assim mesmo**.
+
+</details>
+
+### 📱 Android
+
+Baixe o [**Prisma-Android.apk**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Android.apk) no celular (ou escaneie o QR Code na seção Apps do site) e abra o arquivo. Como o app não está na Play Store, o Android pede para permitir "instalar apps desta fonte". Os resultados abrem a tela **Compartilhar** do Android (Arquivos, Drive, WhatsApp…).
+
+> O app guarda uma cópia dos resultados no cache dele para poder compartilhar. Para apagar tudo: **Configurações → Apps → Prisma → Armazenamento → Limpar cache**.
+
+---
+
+## Segurança
+
+Um conversor abre arquivos que vieram de qualquer lugar — então cada arquivo é tratado como potencialmente malicioso. O projeto passou por uma auditoria completa (24 itens, `SEC-01` a `SEC-24`) e depois por uma rodada de ataques reais por upload. **Cada proteção tem teste automatizado**, e o CI roda tudo a cada commit.
+
+### Ataques testados
+
+| Ataque | Como o Prisma se defende | Teste |
 |---|---|---|
-| [**Prisma-Setup-Leve.exe**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Leve.exe) | menor | Tem internet boa. Se quiser, o próprio instalador baixa o LibreOffice (~350 MB) do site oficial. |
-| [**Prisma-Setup-Completo.exe**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Setup-Completo.exe) | maior | Instalação offline: o LibreOffice já vem dentro. |
+| **Bomba de pixels** — PNG de 1 MB que declara 20.000 × 20.000 px e ocupa GBs de RAM | Lê as dimensões pelo cabeçalho e recusa acima de 120 megapixels **antes de decodificar** (Pillow, OpenCV e navegador) | [`test_sec_ataques.py`](tests/test_sec_ataques.py) · web |
+| **Zip bomb** — DOCX/XLSX de 42 KB que viram 100 GB | Confere o diretório central do ZIP (total, nº de arquivos, taxa de compressão) antes de qualquer biblioteca abrir | [`test_sec_zipbomb.py`](tests/test_sec_zipbomb.py) · web |
+| **Executável disfarçado** — `.exe` renomeado para `.jpeg` | Confere a assinatura real do arquivo, não a extensão | [`test_sec_tipos.py`](tests/test_sec_tipos.py), [`test_sec_ataques.py`](tests/test_sec_ataques.py) |
+| **GPS e dados do celular** em fotos e vídeos | EXIF/XMP removidos (com a orientação aplicada); vídeos saem sem localização, marca e modelo | [`test_sec_ataques.py`](tests/test_sec_ataques.py) · web |
+| **Macros e links remotos no Office** | Office aberto com macros desligadas e só leitura; templates remotos, OLE e imagens externas removidos antes | [`test_sec_office.py`](tests/test_sec_office.py) |
+| **Injeção de fórmula** (`=HYPERLINK(...)`) em CSV/XLSX | Dados de terceiros nunca viram fórmula ativa nas planilhas geradas | [`test_sec_formula.py`](tests/test_sec_formula.py) · web |
+| **FFmpeg lendo URLs** (SSRF por playlist) | `-protocol_whitelist file,pipe` em todo comando | [`test_sec_ffmpeg.py`](tests/test_sec_ffmpeg.py) |
+| **Outro site chamando o servidor local** (CSRF / DNS rebinding) | Só `127.0.0.1`, conferência de Host/Origin, token CSRF e Content-Security-Policy | [`test_sec_csrf.py`](tests/test_sec_csrf.py), [`test_sec_headers.py`](tests/test_sec_headers.py) |
+| **Arquivo criptografado adulterado** | AES-256-GCM autenticado: senha errada ou alteração são detectadas | [`test_sec_crypto.py`](tests/test_sec_crypto.py) · web |
+| **Esgotar o computador** (PDF gigante, muitas tarefas) | Limites de páginas e de tamanho, upload barrado antes de ler o corpo, fila de tarefas pesadas | [`test_sec_recursos.py`](tests/test_sec_recursos.py) |
+| **Conversões simultâneas trocando arquivos** | LibreOffice com perfil e pasta exclusivos por chamada | [`test_sec_libreoffice.py`](tests/test_sec_libreoffice.py) |
+| **Download por link abusivo** | Só sites suportados, limite de tamanho, erros sem detalhes internos | [`test_sec_downloader.py`](tests/test_sec_downloader.py) |
+| **Áudio enviado para a nuvem sem permissão** | A transcrição só usa o Google se você marcar a opção | [`test_sec_transcricao.py`](tests/test_sec_transcricao.py) |
+| **CDN adulterada** (versão web) | Todo motor baixado é conferido por SHA-256 antes de rodar | web |
 
-O LibreOffice só é usado para converter **Word/Excel/PowerPoint → PDF/imagem**. Todas as outras ferramentas funcionam sem ele, e quem tem Microsoft Office pode pular essa parte. O FFmpeg já vem embutido nos dois instaladores.
+<sub>"web" = coberto também pelos testes de ponta a ponta em [`web/tests`](web/tests), que rodam o site num Chromium real.</sub>
 
-> **Antes de executar, confira se o instalador é o original.** Ele ainda não tem assinatura digital, então o Windows pode mostrar "O Windows protegeu o computador". Esse aviso não diz se o arquivo foi adulterado, mas o SHA-256 diz:
->
-> 1. Baixe só pelos links acima (página oficial de Releases).
-> 2. No PowerShell, na pasta do download: `Get-FileHash .\Prisma-Setup-Leve.exe -Algorithm SHA256`
-> 3. Compare com o valor do `SHA256SUMS.txt` da mesma release. Se for diferente, **não execute**.
-> 4. (Opcional) Com o GitHub CLI: `gh attestation verify .\Prisma-Setup-Leve.exe -R GuGoulart/Prisma-Converter` prova que o arquivo foi gerado por este repositório.
->
-> Só depois disso clique em **Mais informações → Executar assim mesmo**.
+### Cadeia de suprimentos
 
-O Prisma abre numa janela própria e se encerra sozinho alguns minutos depois que você fecha todas as janelas dele. Os arquivos temporários e o log ficam em `%LOCALAPPDATA%\Prisma`.
+- Dependências Python **travadas com hash** (`--require-hashes`) e auditadas com `pip-audit`; `npm audit` no site e no app Android.
+- Análise estática com **bandit** no CI.
+- GitHub Actions fixadas por commit (SHA), não por tag.
+- FFmpeg e LibreOffice do instalador conferidos pelo SHA-256 oficial.
+- Releases com `SHA256SUMS` e **atestado de proveniência** (`gh attestation verify`).
+- APK assinado com chave própria, guardada só nos Secrets do GitHub.
 
-### Gerar uma nova versão (desenvolvedor)
+### Rodar os testes
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+pip install -r requirements.txt pytest
+python -m pytest -q tests                      # app Windows: API, conversões e segurança
 
-O GitHub Actions ([release-windows.yml](.github/workflows/release-windows.yml)) roda os testes, gera os dois instaladores e publica a release. Para gerar localmente: `powershell -ExecutionPolicy Bypass -File packaging\windows\build.ps1 -Version 1.0.0`. Requer Python 3.12, `pip install -r requirements.txt` (versões travadas com hash; para atualizar, edite o `requirements.in` e veja as instruções no topo dele), `pip install pyinstaller` e Inno Setup 6.
-
----
-
-## 📱 App para Android
-
-Baixe o [**Prisma-Android.apk**](https://github.com/GuGoulart/Prisma-Converter/releases/latest/download/Prisma-Android.apk) no celular e abra o arquivo. Como o app não está na Play Store, o Android pede para permitir "instalar apps desta fonte".
-
-São as mesmas ferramentas da versão web, com todo o processamento feito no próprio celular. Os resultados abrem a tela "Compartilhar" do Android (salvar em Arquivos, Drive, WhatsApp...). Word/Excel/PowerPoint → PDF e baixar por link continuam só no app Windows.
-
-Para gerar o APK: `cd web && npm ci && cd ../mobile && npm ci && npm run build && npx cap sync android && cd android && ./gradlew assembleDebug` (requer Node 24, Python 3, JDK 21 e Android SDK). Nas releases o GitHub Actions ([release-android.yml](.github/workflows/release-android.yml)) faz isso sozinho.
-
----
-
-## ⚡ Rodar a partir do código-fonte
-
-### 1-Clique com Atalho na Área de Trabalho
-
-1. Clone o repositório ou baixe os arquivos:
-   ```bash
-   git clone https://github.com/GuGoulart/Prisma-Converter.git
-   cd Prisma-Converter
-   ```
-
-2. Instale as dependências uma única vez:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. Dê **dois cliques em `Prisma.bat`**:
-   * O sistema criará automaticamente o atalho **"Prisma Converter"** na sua Área de Trabalho com o ícone personalizado.
-   * O aplicativo iniciará em segundo plano e abrirá em uma janela nativa dedicada.
-   * Se o app já estiver aberto e você clicar novamente no atalho, ele focará na janela existente sem conflito de portas.
-
-### Central de Controle (`Prisma.bat`)
-
-O arquivo `Prisma.bat` oferece um menu prático:
-* `[1] Iniciar Prisma Converter`: Inicialização silenciosa da janela do aplicativo.
-* `[2] Encerrar Servidor Local`: Libera a porta e encerra os processos em segundo plano.
-* `[3] Criar/Atualizar Atalho`: Recria o atalho na sua Área de Trabalho.
-
-### Execução Direta via Terminal
-```bash
-python app.py
-```
-O aplicativo abrirá diretamente em modo janela (`http://127.0.0.1:5000`).
-
----
-
-## 🏗️ Arquitetura do Projeto
-
-```text
-Prisma-Converter/
-├── app.py                      # Ponto de entrada do aplicativo local desktop
-├── Prisma.bat                  # Central de controle e inicializador 1-clique
-├── requirements.txt            # Dependências Python locais
-├── core/                       # Motores de processamento e segurança
-│   ├── converter.py            # Conversor universal de documentos e imagens
-│   ├── pdf_tools.py            # Manipulação de PDFs via PyMuPDF
-│   ├── audio_processor.py      # Processamento, conversão e corte de áudio
-│   ├── video_processor.py      # Processamento e compressão de vídeo via FFmpeg
-│   ├── video_downloader.py     # Motor de download por link via yt-dlp
-│   ├── desktop.py              # Ambiente do app instalado (.exe): pastas, log, FFmpeg
-│   ├── security.py             # Validação CSRF, sanitização e criptografia
-│   ├── cleanup.py              # Expurgo automático de arquivos temporários
-│   └── utils.py                # Utilitários de sistema e arquivos
-├── routes/                     # API (Flask Blueprints) — a mesma que a versão web imita
-├── templates/app.html          # Frontend (página única) — usado pelo app E pela web
-├── static/app/                 # app.js + app.css do frontend
-├── web/                        # Versão web: motor em JavaScript + build do site estático
-├── packaging/windows/          # Instaladores Windows (PyInstaller + Inno Setup)
-├── tests/                      # Testes do app Windows
-└── scripts/                    # Scripts de automação desktop
-    └── criar_atalho.ps1        # Gerador do atalho na Área de Trabalho
+cd web && npm ci && npm run build
+pip install -r requirements.txt pytest playwright && playwright install chromium
+python -m pytest -q tests                      # site, num navegador de verdade
 ```
 
 ---
 
-## 🔒 Privacidade & Segurança
+## Privacidade
 
-**Seus arquivos não saem do seu computador** (ou do seu navegador, na versão web). O que acessa a internet, e por quê:
+**Seus arquivos não saem do seu aparelho.** O que acessa a internet, e por quê:
 
 | O quê | Quando | O que é enviado |
 |---|---|---|
-| Modelo de IA da transcrição (Whisper) | Só na 1ª transcrição, depois fica em cache | Nada seu: só o download do modelo (Hugging Face) |
+| Modelo de IA da transcrição (Whisper) | Só na 1ª transcrição; depois fica em cache | Nada seu — só o download do modelo |
 | Transcrição pelo Google | **Só se você marcar** "Se a IA local falhar, enviar o áudio para o Google" | O áudio, em trechos |
 | Baixar vídeo por link | Quando você usa essa ferramenta | A URL que você colou |
-| Versão web: motores de áudio/vídeo e da transcrição | 1º uso | Nada seu: download do código (jsDelivr), conferido por SHA-256 |
+| Motores da versão web (FFmpeg, MuPDF…) | 1º uso | Nada seu — download do código, conferido por SHA-256 |
 
-Proteções principais:
-
-* 🛡️ **Arquivos de terceiros:** o Office é aberto com macros bloqueadas e somente leitura; links externos perigosos (template remoto, OLE, imagens remotas) são removidos de DOCX/XLSX/PPTX antes de abrir; zip bombs são recusadas; o LibreOffice roda num perfil isolado por conversão; planilhas geradas nunca contêm fórmulas vindas dos dados; o FFmpeg só lê arquivos locais.
-* 🔐 **Criptografia de arquivos:** AES-256-GCM autenticado (alteração ou senha errada são detectadas). Arquivos `.enc` antigos continuam abrindo.
-* 🌐 **Servidor local:** só responde em `127.0.0.1`, recusa outros sites (Host/Origin + token CSRF) e envia Content-Security-Policy.
-* 📦 **Cadeia de suprimentos:** dependências Python travadas com hash e auditadas (pip-audit), npm audit e bandit no CI, FFmpeg/LibreOffice do instalador conferidos pelo SHA-256 oficial, actions do GitHub fixadas por commit e atestado de proveniência nas releases.
-* 🗑️ **Limpeza automática:** os temporários são sobrescritos com zeros e apagados. Em SSDs e pastas sincronizadas na nuvem a sobrescrita não garante que os dados fiquem irrecuperáveis.
-* 🗂️ **Histórico na versão web:** se você escolher guardar os arquivos (1 h, 24 h ou "Nunca"), eles ficam no navegador sem senha; qualquer pessoa com acesso a esse perfil do computador pode abri-los.
+- 🗑️ Os temporários do app Windows ficam em `%LOCALAPPDATA%\Prisma` e são sobrescritos com zeros e apagados (em SSDs e pastas sincronizadas na nuvem isso não garante que fiquem irrecuperáveis).
+- 🗂️ No navegador, se você escolher guardar o histórico, os arquivos ficam no navegador sem senha — quem usa o mesmo perfil do computador consegue abri-los.
 
 ---
 
-## 📜 Licença
+## Como funciona por dentro
 
-Distribuído sob a licença **GNU General Public License v3.0 (GPLv3)**.  
-Veja o arquivo [LICENSE](LICENSE) para mais detalhes.
+Um só frontend e uma só API, três formas de rodar:
+
+```mermaid
+flowchart LR
+    UI["Frontend<br/>templates/app.html + static/app"]
+    UI -- "fetch /api/..." --> F["Flask local<br/>(app Windows)"]
+    UI -- "fetch /api/... interceptado" --> E["Motor JS + WebAssembly<br/>(navegador e Android)"]
+    F --> P["Python: PyMuPDF, Pillow,<br/>FFmpeg, LibreOffice, Whisper"]
+    E --> W["ffmpeg.wasm, MuPDF wasm,<br/>SheetJS, transformers.js"]
+```
+
+O frontend chama as mesmas rotas `/api/...` em qualquer plataforma. No Windows quem responde é o Flask; no navegador e no Android, um *shim* em JavaScript ([`web/engine/api.js`](web/engine/api.js)) intercepta essas chamadas e processa no próprio aparelho. Assim, uma ferramenta nova é escrita uma vez na interface e ganha as duas implementações.
+
+| Camada | Tecnologias |
+|---|---|
+| App Windows | Python 3.12, Flask, PyMuPDF, Pillow, OpenCV, FFmpeg, LibreOffice, faster-whisper, yt-dlp |
+| Navegador | JavaScript (ES modules), esbuild, ffmpeg.wasm, MuPDF wasm, SheetJS, transformers.js |
+| Android | Capacitor 9 (a versão web empacotada, com ponte nativa para cache e compartilhamento) |
+| Empacotamento | PyInstaller + Inno Setup (Windows), Gradle (Android), Cloudflare Workers (site) |
+| Qualidade | pytest, Playwright, pip-audit, bandit, npm audit, GitHub Actions, Dependabot |
+
+<details>
+<summary><b>Estrutura de pastas</b></summary>
+
+```text
+Prisma-Converter/
+├── app.py                  # Ponto de entrada do app Windows (Flask + janela própria)
+├── core/                   # Lógica de processamento
+│   ├── converter.py        #   conversor universal
+│   ├── pdf_tools.py        #   ferramentas de PDF (PyMuPDF)
+│   ├── audio_processor.py  #   áudio (FFmpeg) e transcrição
+│   ├── video_processor.py  #   vídeo (FFmpeg)
+│   ├── imagens.py          #   abertura segura de imagens (pixels, EXIF)
+│   ├── security.py         #   CSRF, zip bomb, criptografia, FFmpeg endurecido
+│   ├── ooxml_sanitizer.py  #   limpeza de DOCX/XLSX/PPTX antes de abrir
+│   └── ...
+├── routes/                 # API Flask (blueprints) — a mesma que a web imita
+├── templates/, static/     # Frontend único: app Windows, site e Android
+├── web/                    # Versão web: motor JS (engine/), build e testes no navegador
+├── mobile/                 # App Android (Capacitor)
+├── packaging/windows/      # Instaladores (PyInstaller + Inno Setup)
+├── tests/                  # Testes do app Windows (inclui test_sec_*.py)
+└── .github/workflows/      # Testes, release Windows e release Android
+```
+
+</details>
+
+---
+
+## Rodar a partir do código
+
+**App Windows**
+
+```bash
+git clone https://github.com/GuGoulart/Prisma-Converter.git
+cd Prisma-Converter
+pip install -r requirements.txt
+python app.py            # ou dois cliques em Prisma.bat, que também cria o atalho
+```
+
+**Site**
+
+```bash
+cd web
+npm ci && pip install -r requirements.txt
+npm run build
+python -m http.server 8080 -d dist     # http://localhost:8080
+```
+
+**Android** (Node 24, Python 3, JDK 21 e Android SDK)
+
+```bash
+cd web && npm ci && cd ../mobile && npm ci
+npm run build && npx cap sync android
+cd android && ./gradlew assembleDebug
+```
+
+**Publicar uma versão:** `git tag vX.Y.Z && git push origin vX.Y.Z`. O GitHub Actions roda os testes, gera os instaladores do Windows e o APK e publica tudo na mesma release. O site é publicado pelo Cloudflare a cada push no `main`.
+
+---
+
+## Licença
+
+Distribuído sob a **GNU General Public License v3.0**. Veja [LICENSE](LICENSE).
+
+As fontes incluídas (Unbounded, Atkinson Hyperlegible e Space Grotesk) estão sob a SIL Open Font License; as licenças estão em [`static/fonts`](static/fonts).
