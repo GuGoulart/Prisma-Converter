@@ -16,7 +16,7 @@ class Q(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(("127.0.0.1", 8197), functools.partial(Q, directory=DIST))
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 U = "http://127.0.0.1:8197/#"
-IDS=["prisma-light","prisma-dark","classico","roxo","petroleo","amarelo","cafe"]
+IDS=["prisma-light","prisma-dark","classico","roxo","petroleo","amarelo","cafe","lilas","pessego","areia","papel","nordico","cereja","neon","oliva"]
 CHECK=r"""(ctx)=>{
 const P=s=>{const m=s.match(/rgba?\(([^)]+)\)/);if(!m)return null;const v=m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);return [v[0],v[1],v[2],v.length>3?v[3]:1];};
 const lum=c=>{const f=x=>{x/=255;return x<=.03928?x/12.92:Math.pow((x+.055)/1.055,2.4)};return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2]);};

@@ -247,12 +247,20 @@ async function zipar(entradas){
 
 /* ---------- Temas ---------- */
 // Temas extras: pink = destaque, blue = cor de bloco (texto claro por cima), cream = claro, night = escuro.
-// Temas extras (Laranja, Céu, Floresta, Vinho e Alto contraste saíram em 2026-12; novos virão)
+// Temas extras: pink = destaque, blue = cor de bloco (texto claro por cima), cream = claro, night = escuro.
 const XT=[
  {id:"roxo",name:"Roxo",mode:"light",dots:["#723AD9","#FBFBFD","#EBAD58"],v:{pink:"#EBAD58","pink-ink":"#1E0F3D",blue:"#723AD9",cream:"#FBFBFD",night:"#1E0F3D",bg:"#F7F5FC",surf:"#FFFFFF",ink:"#5A2DBE",soft:"#5E4C8F",line:"rgba(114,58,217,.2)",btn:"#723AD9","btn-ink":"#FFFFFF",sel:"#723AD9","sel-ink":"#FFFFFF",hot:"#EBAD58","hot-ink":"#1E0F3D",b3:"#C7B1F3",side:"#723AD9","side-ink":"#FBFBFD"}},
  {id:"petroleo",name:"Petróleo",mode:"dark",dots:["#06293D","#E9E4DE","#BAEA26"],v:{pink:"#BAEA26","pink-ink":"#06293D",blue:"#0F4C6E",cream:"#E9E4DE",night:"#031A27",bg:"#06293D",surf:"#0B3652",ink:"#E9E4DE",soft:"#A7B8C2",line:"rgba(233,228,222,.16)",btn:"#BAEA26","btn-ink":"#06293D",sel:"#E9E4DE","sel-ink":"#06293D",hot:"#BAEA26","hot-ink":"#06293D",b3:"#E9E4DE",side:"#031C2B","side-ink":"#E9E4DE"}},
  {id:"amarelo",name:"Amarelo",mode:"dark",dots:["#1A1B1F","#E8E8E8","#FCB71B"],v:{pink:"#FCB71B","pink-ink":"#1A1B1F",blue:"#3A3C44",cream:"#E8E8E8",night:"#0F1013",bg:"#1A1B1F",surf:"#24262C",ink:"#E8E8E8",soft:"#9EA0A8",line:"rgba(232,232,232,.14)",btn:"#FCB71B","btn-ink":"#1A1B1F",sel:"#FCB71B","sel-ink":"#1A1B1F",hot:"#FCB71B","hot-ink":"#1A1B1F",b3:"#E8E8E8",side:"#121316","side-ink":"#E8E8E8"}},
  {id:"cafe",name:"Café",mode:"light",dots:["#422623","#F6EDDA","#B74203"],v:{pink:"#B74203","pink-ink":"#FFF8EC",blue:"#422623",cream:"#F6EDDA",night:"#2A1714",bg:"#F6EDDA",surf:"#FBF6EA",ink:"#422623",soft:"#6D534E",line:"rgba(66,38,35,.18)",btn:"#B74203","btn-ink":"#FFF8EC",sel:"#422623","sel-ink":"#F6EDDA",hot:"#B74203","hot-ink":"#FFF8EC",b3:"#D9A47E",side:"#422623","side-ink":"#F6EDDA"}},
+ {"id":"lilas","name":"Lilás","mode":"dark","dots":["#05061A","#D6B9FC","#838CE5"],"v":{"pink":"#838CE5","pink-ink":"#05061A","blue":"#262A6E","cream":"#D6B9FC","night":"#05061A","bg":"#05061A","surf":"#0E1030","ink":"#E9DEFE","soft":"#ABA5CC","line":"rgba(214,185,252,.18)","btn":"#D6B9FC","btn-ink":"#05061A","sel":"#838CE5","sel-ink":"#05061A","hot":"#D6B9FC","hot-ink":"#05061A","b3":"#D6B9FC","side":"#030414","side-ink":"#E9DEFE"}},
+ {"id":"pessego","name":"Pêssego","mode":"light","dots":["#F9D9C2","#1C626C","#E94E87"],"v":{"pink":"#E94E87","pink-ink":"#2A0716","blue":"#1C626C","cream":"#FFF4EC","night":"#0B2E33","bg":"#F9D9C2","surf":"#FCE9DB","ink":"#164F57","soft":"#2E5A60","line":"rgba(28,98,108,.22)","btn":"#1C626C","btn-ink":"#FFF4EC","sel":"#1C626C","sel-ink":"#FFF4EC","hot":"#E94E87","hot-ink":"#2A0716","b3":"#F3A6C3","side":"#1C626C","side-ink":"#FFF4EC"}},
+ {"id":"areia","name":"Areia","mode":"dark","dots":["#000000","#ECD3B4","#72021C"],"v":{"pink":"#ECD3B4","pink-ink":"#000000","blue":"#72021C","cream":"#ECD3B4","night":"#000000","bg":"#000000","surf":"#100B09","ink":"#ECD3B4","soft":"#B9A58C","line":"rgba(236,211,180,.18)","btn":"#72021C","btn-ink":"#ECD3B4","sel":"#ECD3B4","sel-ink":"#000000","hot":"#72021C","hot-ink":"#ECD3B4","b3":"#B8576A","side":"#0A0505","side-ink":"#ECD3B4"}},
+ {"id":"papel","name":"Papel","mode":"light","dots":["#FFFFFF","#111111","#2F5BFF"],"v":{"pink":"#2F5BFF","pink-ink":"#FFFFFF","blue":"#111111","cream":"#FFFFFF","night":"#000000","bg":"#FFFFFF","surf":"#F5F5F3","ink":"#111111","soft":"#555555","line":"rgba(17,17,17,.14)","btn":"#2F5BFF","btn-ink":"#FFFFFF","sel":"#111111","sel-ink":"#FFFFFF","hot":"#2F5BFF","hot-ink":"#FFFFFF","b3":"#9DB1FF","side":"#F5F5F3","side-ink":"#111111"}},
+ {"id":"nordico","name":"Nórdico","mode":"light","dots":["#F2F4F7","#1F2A44","#E85D4A"],"v":{"pink":"#E85D4A","pink-ink":"#250B06","blue":"#1F2A44","cream":"#F2F4F7","night":"#121A2E","bg":"#F2F4F7","surf":"#FFFFFF","ink":"#1F2A44","soft":"#4E5A72","line":"rgba(31,42,68,.16)","btn":"#1F2A44","btn-ink":"#F2F4F7","sel":"#1F2A44","sel-ink":"#F2F4F7","hot":"#E85D4A","hot-ink":"#250B06","b3":"#9FB3D1","side":"#1F2A44","side-ink":"#F2F4F7"}},
+ {"id":"cereja","name":"Cereja","mode":"light","dots":["#FFF1F1","#7A0F2F","#F2557F"],"v":{"pink":"#F2557F","pink-ink":"#2A0A12","blue":"#7A0F2F","cream":"#FFF1F1","night":"#2A0A12","bg":"#FFF1F1","surf":"#FFFFFF","ink":"#5C0B24","soft":"#6B4049","line":"rgba(122,15,47,.16)","btn":"#7A0F2F","btn-ink":"#FFF1F1","sel":"#2A0A12","sel-ink":"#FFF1F1","hot":"#F2557F","hot-ink":"#2A0A12","b3":"#F9A8BD","side":"#7A0F2F","side-ink":"#FFF1F1"}},
+ {"id":"neon","name":"Neon","mode":"dark","dots":["#140A2E","#FF3EA5","#3EF0FF"],"v":{"pink":"#FF3EA5","pink-ink":"#140A2E","blue":"#3B1F7A","cream":"#F5E9FF","night":"#0B0520","bg":"#140A2E","surf":"#1E1240","ink":"#F5E9FF","soft":"#BBA9D6","line":"rgba(245,233,255,.16)","btn":"#FF3EA5","btn-ink":"#140A2E","sel":"#3EF0FF","sel-ink":"#140A2E","hot":"#3EF0FF","hot-ink":"#140A2E","b3":"#3EF0FF","side":"#0B0520","side-ink":"#F5E9FF"}},
+ {"id":"oliva","name":"Oliva","mode":"dark","dots":["#1F2418","#EDEBD7","#C7D36F"],"v":{"pink":"#C7D36F","pink-ink":"#1F2418","blue":"#46512F","cream":"#EDEBD7","night":"#141810","bg":"#1F2418","surf":"#2A3021","ink":"#EDEBD7","soft":"#B5B39C","line":"rgba(237,235,215,.16)","btn":"#C7D36F","btn-ink":"#1F2418","sel":"#EDEBD7","sel-ink":"#1F2418","hot":"#C7D36F","hot-ink":"#1F2418","b3":"#EDEBD7","side":"#141810","side-ink":"#EDEBD7"}}
 ];
 const THEMES=[
   {id:"prisma",name:"Prisma",note:"claro ou escuro",group:"auto",dots:["#FC3B7F","#FEF1CF","#0032A8"]},
@@ -371,6 +379,14 @@ const I18N_EXTRA=[
  [", que converte, comprime e extrai o áudio.","section, which converts, compresses and extracts the audio.",", que convierte, comprime y extrae el audio."],
  ["Este arquivo é um áudio. Use a seção","This file is audio. Use the","Este archivo es un audio. Usa la sección"],
  [", que converte, corta e junta áudios.","section, which converts, trims and joins audio.",", que convierte, corta y une audios."],
+ ["Lilás","Lilac","Lila"],
+ ["Pêssego","Peach","Durazno"],
+ ["Areia","Sand","Arena"],
+ ["Papel","Paper","Papel"],
+ ["Nórdico","Nordic","Nórdico"],
+ ["Cereja","Cherry","Cereza"],
+ ["Neon","Neon","Neón"],
+ ["Oliva","Olive","Oliva"],
  ["Política de privacidade","Privacy policy","Política de privacidad"],
  ["Segurança","Security","Seguridad"],
  ["Tudo roda no seu navegador. Nenhum arquivo sai do aparelho.","Everything runs in your browser. No file leaves your device.","Todo funciona en tu navegador. Ningún archivo sale de tu dispositivo."],
