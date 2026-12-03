@@ -61,11 +61,11 @@ Online converters ask you to upload your files to their servers — contracts, p
 <table>
 <tr>
 <td width="50%"><img src="docs/img/converter.png" alt="Converter, dark theme"></td>
-<td width="50%"><img src="docs/img/video.png" alt="Video tools, Forest theme"></td>
+<td width="50%"><img src="docs/img/video.png" alt="Video tools, Yellow theme"></td>
 </tr>
 <tr>
 <td align="center"><sub>Universal converter — Prisma dark theme</sub></td>
-<td align="center"><sub>Video tools — Forest theme</sub></td>
+<td align="center"><sub>Video tools — Yellow theme</sub></td>
 </tr>
 </table>
 
@@ -77,7 +77,7 @@ Online converters ask you to upload your files to their servers — contracts, p
 </tr>
 <tr>
 <td align="center"><sub>PDF — Purple theme</sub></td>
-<td align="center" colspan="2"><sub>On a phone — Prisma and Orange themes</sub></td>
+<td align="center" colspan="2"><sub>On a phone — Prisma and Petrol themes</sub></td>
 </tr>
 </table>
 

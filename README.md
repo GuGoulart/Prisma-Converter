@@ -61,11 +61,11 @@ Sites de conversão pedem que você envie seus arquivos para o servidor deles �
 <table>
 <tr>
 <td width="50%"><img src="docs/img/converter.png" alt="Conversor no tema escuro"></td>
-<td width="50%"><img src="docs/img/video.png" alt="Ferramentas de vídeo no tema Floresta"></td>
+<td width="50%"><img src="docs/img/video.png" alt="Ferramentas de vídeo no tema Amarelo"></td>
 </tr>
 <tr>
 <td align="center"><sub>Conversor universal — tema Prisma escuro</sub></td>
-<td align="center"><sub>Ferramentas de vídeo — tema Floresta</sub></td>
+<td align="center"><sub>Ferramentas de vídeo — tema Amarelo</sub></td>
 </tr>
 </table>
 
@@ -77,7 +77,7 @@ Sites de conversão pedem que você envie seus arquivos para o servidor deles �
 </tr>
 <tr>
 <td align="center"><sub>PDF — tema Roxo</sub></td>
-<td align="center" colspan="2"><sub>No celular — temas Prisma e Laranja</sub></td>
+<td align="center" colspan="2"><sub>No celular — temas Prisma e Petróleo</sub></td>
 </tr>
 </table>
 

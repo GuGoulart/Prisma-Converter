@@ -48,9 +48,6 @@
 :root[data-skin=classico] .mbar .k-data{background:#888888}
 :root[data-skin=classico] .inp{background:#0a0a0a}
 :root[data-skin=classico] .lp-top{border-bottom-color:#222}
-:root[data-skin=contraste] .panel,:root[data-skin=contraste] .chip,:root[data-skin=contraste] .inp{border-width:2px}
-:root[data-skin=contraste] .drop{border-color:#FFFFFF}
-:root[data-skin=contraste] .head p,:root[data-skin=contraste] .note{opacity:1}
 :root[data-skin=classico] .tgrid,:root[data-skin=classico] .steps li+li{border-color:#2e2e2e}
 
 /* Progresso, erro, cancelado, antes e depois */

@@ -61,11 +61,11 @@ Los conversores en línea te piden subir tus archivos a sus servidores — contr
 <table>
 <tr>
 <td width="50%"><img src="docs/img/converter.png" alt="Conversor, tema oscuro"></td>
-<td width="50%"><img src="docs/img/video.png" alt="Herramientas de video, tema Bosque"></td>
+<td width="50%"><img src="docs/img/video.png" alt="Herramientas de video, tema Amarillo"></td>
 </tr>
 <tr>
 <td align="center"><sub>Conversor universal — tema Prisma oscuro</sub></td>
-<td align="center"><sub>Herramientas de video — tema Bosque</sub></td>
+<td align="center"><sub>Herramientas de video — tema Amarillo</sub></td>
 </tr>
 </table>
 
@@ -77,7 +77,7 @@ Los conversores en línea te piden subir tus archivos a sus servidores — contr
 </tr>
 <tr>
 <td align="center"><sub>PDF — tema Morado</sub></td>
-<td align="center" colspan="2"><sub>En el celular — temas Prisma y Naranja</sub></td>
+<td align="center" colspan="2"><sub>En el celular — temas Prisma y Petróleo</sub></td>
 </tr>
 </table>
 
