@@ -547,10 +547,10 @@ def test_busca_tema_e_idioma(pagina, arquivos):
     pagina.keyboard.press("Enter")
     assert ".PDF" in pagina.inner_text("#convDrop")      # já espera um PDF para virar DOCX
     pagina.click(".side-foot [data-tpick]")
-    pagina.click('[data-theme-set="contraste"]')
+    pagina.click('[data-theme-set="petroleo"]')
     pagina.click('[data-lang="es"]')
     pagina.reload(); pagina.wait_for_function("window.PrismaWeb !== undefined", timeout=30000)
-    assert pagina.evaluate("document.documentElement.dataset.skin") == "contraste"
+    assert pagina.evaluate("document.documentElement.dataset.skin") == "petroleo"
     assert pagina.evaluate("document.documentElement.lang") == "es"
     assert "Convertir archivo" in pagina.inner_text("h1")
     assert not pagina.erros, pagina.erros
