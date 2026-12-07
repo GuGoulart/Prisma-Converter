@@ -1,0 +1,56 @@
+# Constrói as duas imagens Docker e confere que sobem e respondem com os cabeçalhos certos,
+# rodando com as mesmas restrições do docker-compose.yml (só leitura, sem privilégios).
+name: Docker
+
+on:
+  push:
+    branches: [main]
+    paths: ["Dockerfile", "docker/**", "docker-compose.yml", ".dockerignore", "requirements.txt",
+            "app.py", "core/**", "routes/**", "templates/**", "static/**", "web/**"]
+  pull_request:
+    paths: ["Dockerfile", "docker/**", "docker-compose.yml", ".dockerignore", "requirements.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  imagens:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+
+      - name: Build da versão completa
+        run: docker build -t prisma-converter:ci .
+      - name: Build da versão web
+        run: docker build -f docker/site.Dockerfile -t prisma-converter-site:ci .
+
+      - name: Sobe os contêineres endurecidos
+        run: |
+          OPCOES="--read-only --cap-drop ALL --security-opt no-new-privileges:true"
+          docker run -d --name app  $OPCOES --tmpfs /tmp -v dados:/data -p 127.0.0.1:5000:5000 prisma-converter:ci
+          docker run -d --name site $OPCOES --tmpfs /tmp -p 127.0.0.1:8080:8080 prisma-converter-site:ci
+          for i in $(seq 1 30); do
+            curl -fs http://127.0.0.1:5000/health && curl -fs -o /dev/null http://127.0.0.1:8080/ && break
+            sleep 2
+          done
+
+      - name: Confere respostas, usuário e cabeçalhos
+        run: |
+          set -e
+          curl -fs http://127.0.0.1:5000/health | grep -q prisma-converter
+          curl -fsI http://127.0.0.1:5000/ | grep -qi "content-security-policy"
+          # Host desconhecido é recusado (proteção contra DNS rebinding)
+          test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: atacante.com' http://127.0.0.1:5000/)" = 403
+          test "$(docker exec app id -u)" != 0
+          for h in content-security-policy x-frame-options x-content-type-options cross-origin-opener-policy; do
+            curl -fsI http://127.0.0.1:8080/ | grep -qi "^$h:"
+          done
+          curl -fsI http://127.0.0.1:8080/vendor/mupdf/mupdf-wasm.wasm | grep -qi "content-type: application/wasm"
+
+      - name: Converte um arquivo de verdade (CSV -> XLSX e DOCX -> PDF pelo LibreOffice)
+        run: docker exec -i app python - < docker/smoke_conversao.py
+
+      - name: Logs em caso de falha
+        if: failure()
+        run: docker logs app; docker logs site

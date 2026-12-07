@@ -24,12 +24,18 @@ playwright = pytest.importorskip("playwright.sync_api")
 
 DIST = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "dist")
 PORTA = 8765
-BASE = f"http://127.0.0.1:{PORTA}"
+# PRISMA_WEB_URL=http://127.0.0.1:8080 roda os mesmos testes contra outro servidor
+# (por exemplo o contêiner Docker do site) em vez do servidor de teste local
+EXTERNO = os.environ.get("PRISMA_WEB_URL", "").rstrip("/")
+BASE = EXTERNO or f"http://127.0.0.1:{PORTA}"
 
 
 # ── Servidor estático + arquivos de teste ─────────────────────────────────────
 @pytest.fixture(scope="session")
 def servidor():
+    if EXTERNO:
+        yield EXTERNO
+        return
     if not os.path.isfile(os.path.join(DIST, "engine", "api.js")):
         pytest.skip("Rode 'npm run build' antes")
 

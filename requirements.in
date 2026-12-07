@@ -10,6 +10,7 @@
 
 # ── Servidor local ───────────────────────────────────────────────────────────
 Flask>=3.0.0
+waitress>=3.0.1          # servidor de produção da imagem Docker (CVE-2024-49768/49769 corrigidas na 3.0.1)
 python-dotenv>=1.0.0
 
 # ── Segurança ────────────────────────────────────────────────────────────────

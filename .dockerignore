@@ -1,0 +1,25 @@
+# Só o necessário entra na imagem (nada de segredos, builds ou dados locais)
+.git
+.github
+.zap
+**/__pycache__
+**/*.pyc
+**/node_modules
+web/dist
+mobile
+packaging
+build
+dist
+uploads
+downloads
+docs
+tests
+web/tests
+scripts
+*.log
+.env
+.env.*
+*.keystore
+*.jks
+*.md
+!web/README.md

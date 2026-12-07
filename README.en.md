@@ -190,6 +190,17 @@ Download [**Prisma-Android.apk**](https://github.com/GuGoulart/Prisma-Converter/
 
 > The app keeps a copy of results in its cache so it can share them. To wipe everything: **Settings → Apps → Prisma → Storage → Clear cache**.
 
+### 🐳 Docker (Linux, macOS and Windows)
+
+The full version, the same as the Windows app with Word/PowerPoint → PDF via LibreOffice, runs on any system with Docker:
+
+```bash
+docker compose up -d                    # http://localhost:5000
+docker compose --profile site up -d     # + web version at http://localhost:8080
+```
+
+No root, a read-only file system and ports reachable only from your own computer. Details in [docs/DOCKER.md](docs/DOCKER.md) (in Portuguese).
+
 ---
 
 ## Security

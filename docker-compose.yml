@@ -1,0 +1,37 @@
+# Prisma Converter no Docker. Detalhes: docs/DOCKER.md
+#
+#   docker compose up -d                   versão completa  -> http://localhost:5000
+#   docker compose --profile site up -d    + versão web     -> http://localhost:8080
+#
+# As portas ficam presas a 127.0.0.1: só este computador acessa. O Prisma não tem
+# login; não troque para 0.0.0.0 sem colocar autenticação na frente.
+
+x-endurecido: &endurecido
+  read_only: true                     # sistema de arquivos só leitura
+  cap_drop: [ALL]                     # nenhum privilégio extra do Linux
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+services:
+  prisma:
+    <<: *endurecido
+    build: .
+    image: prisma-converter:local
+    ports: ["127.0.0.1:5000:5000"]
+    volumes: ["prisma-dados:/data"]
+    tmpfs: ["/tmp:size=2g"]
+    pids_limit: 512
+    mem_limit: 4g
+
+  site:
+    <<: *endurecido
+    profiles: ["site"]
+    build: { context: ., dockerfile: docker/site.Dockerfile }
+    image: prisma-converter-site:local
+    ports: ["127.0.0.1:8080:8080"]
+    tmpfs: ["/tmp"]
+    pids_limit: 64
+    mem_limit: 128m
+
+volumes:
+  prisma-dados:
