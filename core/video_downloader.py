@@ -67,6 +67,27 @@ def _url_publica(url: str) -> bool:
         return False
 
 
+RESOLUCOES = (2160, 1440, 1080, 720, 480, 360)
+FORMAT_SORT = ['res', 'vcodec:h264', 'acodec:aac', 'ext:mp4:m4a']
+
+
+def formato_video(qualidade: str) -> str:
+    """Seletor do yt-dlp para a resolução escolhida ("1080p", "4k", "best"...).
+
+    Pega a maior versão até a altura pedida. Se o vídeo não tiver nenhuma tão pequena,
+    pega a menor que existir (nunca uma MAIOR que a pedida quando há opção menor)."""
+    q = str(qualidade or "").lower().strip()
+    if q in ("4k", "2160", "2160p"):
+        altura = 2160
+    else:
+        m = re.fullmatch(r"(\d{3,4})p?", q)
+        altura = int(m.group(1)) if m and int(m.group(1)) in RESOLUCOES else None
+    if altura is None:
+        return "bv*+ba/b"
+    h = f"[height<={altura}]"
+    return f"bv*{h}+ba/b{h}/wv*+ba/w"
+
+
 def baixar_video_por_link(
     url: str,
     formato_saida: str = "mp4",
@@ -149,11 +170,8 @@ def baixar_video_por_link(
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36',
             'Accept-Language': 'en-US,en;q=0.9,pt-BR;q=0.8,pt;q=0.7',
         },
-        'extractor_args': {
-            'youtube': {
-                'player_client': ['android', 'ios', 'web', 'mweb'],
-            }
-        }
+        # Sem 'player_client' fixo: os clientes padrão do yt-dlp são os que ele mantém
+        # funcionando. A lista antiga (android/ios/web/mweb) só recebia até 360p do YouTube.
     }
 
     if formato_saida == "mp3":
@@ -178,17 +196,12 @@ def baixar_video_por_link(
             }],
         })
     else:
-        if qualidade == "1080p":
-            format_spec = 'bv*[height<=1080]+ba/b[height<=1080]/best[height<=1080]/best'
-        elif qualidade == "720p":
-            format_spec = 'bv*[height<=720]+ba/b[height<=720]/best[height<=720]/best'
-        elif qualidade == "480p":
-            format_spec = 'bv*[height<=480]+ba/b[height<=480]/best[height<=480]/best'
-        else:
-            format_spec = 'bv*+ba/b/best'
-
+        format_spec = formato_video(qualidade)
         ydl_opts.update({
             'format': format_spec,
+            # Na mesma resolução, prefere H.264 + AAC em MP4: abre em qualquer player e
+            # celular. Acima de 1080p o YouTube só tem VP9/AV1, e aí vem um deles.
+            'format_sort': FORMAT_SORT,
             'merge_output_format': 'mp4',
         })
 
